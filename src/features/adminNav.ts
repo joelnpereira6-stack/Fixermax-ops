@@ -18,8 +18,19 @@ export function adminNav(me: Pick<Profile, 'role' | 'sections'>): NavItem[] {
   return all.filter((n) => n.ok).map(({ ok: _ok, ...n }) => n);
 }
 
+/** Phone bar order: the things used most go first; everything else sits under More. */
+const PHONE_FIRST = ['/admin', '/admin/jobs', '/admin/users', '/admin/team', '/admin/leads', '/admin/bills'];
+const rank = (n: NavItem) => { const i = PHONE_FIRST.indexOf(n.href); return i < 0 ? 99 : i; };
+
 /** Phone bottom bar: up to 4 sections + More. */
 export function adminPhoneNav(items: NavItem[]): NavItem[] {
   if (items.length <= 5) return items;
-  return [...items.slice(0, 4), { href: '/admin/more', label: 'More', icon: 'list' }];
+  const bar = [...items].sort((a, b) => rank(a) - rank(b)).slice(0, 4);
+  return [...bar, { href: '/admin/more', label: 'More', icon: 'list' }];
+}
+
+/** What the More screen lists: every section not already in the phone bar. */
+export function adminMoreNav(items: NavItem[]): NavItem[] {
+  const bar = new Set(adminPhoneNav(items).map((n) => n.href));
+  return items.filter((n) => !bar.has(n.href));
 }

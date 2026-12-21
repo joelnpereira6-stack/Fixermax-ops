@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSession } from '@/session/SessionProvider';
-import { adminNav } from '@/features/adminNav';
+import { adminMoreNav, adminNav } from '@/features/adminNav';
 import { colors } from '@/theme/tokens';
 import { Screen } from '@/ui/Screen';
 import { Card } from '@/ui/Card';
@@ -12,7 +12,7 @@ import { Button } from '@/ui/Button';
 export default function More() {
   const { profile, signOut } = useSession();
   if (!profile) return null;
-  const items = adminNav(profile).slice(4);
+  const items = adminMoreNav(adminNav(profile));
   return (
     <Screen>
       <T v="display" accessibilityRole="header">More</T>

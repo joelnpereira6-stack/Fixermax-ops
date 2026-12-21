@@ -1,4 +1,4 @@
-import { adminNav, adminPhoneNav } from '../adminNav';
+import { adminMoreNav, adminNav, adminPhoneNav } from '../adminNav';
 
 const labels = (x: { label: string }[]) => x.map((i) => i.label);
 
@@ -10,6 +10,18 @@ test('manager sees only switched-on sections, never the activity log', () => {
   expect(labels(adminNav({ role: 'manager', sections: ['jobs'] }))).toEqual(['Dashboard', 'Jobs']);
   expect(labels(adminNav({ role: 'manager', sections: ['team', 'bills'] }))).toEqual(['Dashboard', 'Team', 'Bills', 'Rate list', 'Users']);
 });
-test('phone bar shows four plus More when there are many sections', () => {
-  expect(labels(adminPhoneNav(adminNav({ role: 'main_admin', sections: [] })))).toEqual(['Dashboard', 'Team', 'Jobs', 'Bills', 'More']);
+test('main admin phone bar puts Users up front, the rest under More', () => {
+  const all = adminNav({ role: 'main_admin', sections: [] });
+  expect(labels(adminPhoneNav(all))).toEqual(['Dashboard', 'Jobs', 'Users', 'Team', 'More']);
+  expect(labels(adminMoreNav(all))).toEqual(['Bills', 'Quotations', 'Leads', 'Rate list', 'Activity log']);
+});
+test('every section is reachable on the phone: bar plus More covers all', () => {
+  for (const sections of [[], ['jobs'], ['team', 'bills'], ['team', 'jobs', 'bills', 'quotations', 'leads']] as const) {
+    const all = adminNav({ role: 'manager', sections: [...sections] });
+    const bar = labels(adminPhoneNav(all)).filter((l) => l !== 'More');
+    expect([...bar, ...labels(adminMoreNav(all))].sort()).toEqual(labels(all).sort());
+  }
+});
+test('short menus need no More tab', () => {
+  expect(labels(adminPhoneNav(adminNav({ role: 'manager', sections: ['jobs'] })))).toEqual(['Dashboard', 'Jobs']);
 });

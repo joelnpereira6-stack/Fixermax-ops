@@ -1,4 +1,5 @@
-import { RefreshControl } from 'react-native';
+import { RefreshControl, View } from 'react-native';
+import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { teamToday } from '@/api/attendance';
 import { listJobs } from '@/api/jobs';
@@ -9,6 +10,7 @@ import { useMe } from '@/session/SessionProvider';
 import { Screen } from '@/ui/Screen';
 import { Card } from '@/ui/Card';
 import { T } from '@/ui/Text';
+import { Button } from '@/ui/Button';
 import { Empty, ErrorBox, Skeleton } from '@/ui/States';
 import { TeamList } from '@/features/admin/TeamList';
 import { useLive } from '@/features/admin/useLive';
@@ -23,10 +25,13 @@ export default function Team() {
   if (!ok) return <NoAccess />;
   return (
     <Screen contentStyle={{ maxWidth: 1000 }} refreshControl={<RefreshControl refreshing={team.isRefetching} onRefresh={() => { team.refetch(); }} />}>
-      <T v="display" accessibilityRole="header">Team</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T v="display" accessibilityRole="header">Team</T>
+        <Button title="Add user" icon="plus" size="md" onPress={() => router.push('/admin/users/new')} />
+      </View>
       <T v="muted">{fmtLongDay()} · check-ins update live</T>
       {team.isLoading ? <Skeleton h={240} /> : team.error ? <ErrorBox message={toAppError(team.error).message} onRetry={() => team.refetch()} /> : !team.data?.length ? (
-        <Empty icon="users" title="No team members yet" text="Add technicians and telecallers in Users." />
+        <Empty icon="users" title="No team members yet" text="Tap Add user to create technician and telecaller logins." />
       ) : <Card pad={18}><TeamList team={team.data} jobs={jobs.data ?? []} /></Card>}
     </Screen>
   );

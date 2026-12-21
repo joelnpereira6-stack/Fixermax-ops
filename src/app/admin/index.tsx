@@ -45,7 +45,10 @@ export default function Dashboard() {
           <T v="display" accessibilityRole="header">Dashboard</T>
           <T v="muted">{fmtLongDay()} · live</T>
         </View>
-        {can(me, 'edit', 'jobs') ? <Button title="New job" icon="plus" size="md" onPress={() => router.push('/admin/jobs/new')} /> : null}
+        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+          {me.role === 'main_admin' || can(me, 'view', 'team') || can(me, 'view', 'leads') ? <Button title="Add user" icon="user" kind="secondary" size="md" onPress={() => router.push('/admin/users/new')} /> : null}
+          {can(me, 'edit', 'jobs') ? <Button title="New job" icon="plus" size="md" onPress={() => router.push('/admin/jobs/new')} /> : null}
+        </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         {seeTeam ? <StatCard label="Checked in" value={team.data ? `${inCount} / ${techs.length}` : '–'} sub={missing.length ? `${missing.slice(0, 3).join(', ')} not yet` : 'Everyone is in'} /> : null}
@@ -59,7 +62,7 @@ export default function Dashboard() {
             <T v="heading">Team today</T>
             <Button title="View all" kind="ghost" size="md" onPress={() => router.push('/admin/team')} />
           </View>
-          {team.isLoading ? <Skeleton h={160} /> : techs.length ? <TeamList team={team.data ?? []} jobs={js} /> : <Empty icon="users" title="No technicians yet" text="Add technicians in Users." />}
+          {team.isLoading ? <Skeleton h={160} /> : techs.length ? <TeamList team={team.data ?? []} jobs={js} /> : <Empty icon="users" title="No technicians yet" text="Tap Add user to create a technician login." />}
         </Card>
       ) : null}
       {!seeTeam && !seeJobs && !seeLeads && !seeBills ? <Empty icon="lock" title="Nothing switched on yet" text="Ask the main admin to give you access to a section." /> : null}
