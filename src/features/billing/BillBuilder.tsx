@@ -3,7 +3,7 @@ import { Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRates } from '@/api/rates';
-import { getJob } from '@/api/jobs';
+import { getJob, getMyJob } from '@/api/jobs';
 import { saveDocument } from '@/api/documents';
 import { toAppError } from '@/api/errors';
 import type { PaymentMode, PaymentStatus } from '@/api/types';
@@ -13,7 +13,7 @@ import { newId } from '@/lib/id';
 import { istDate } from '@/lib/dates';
 import { documentHtml } from '@/pdf/documentHtml';
 import { exportPdf } from '@/pdf/exportPdf';
-import { useSession } from '@/session/SessionProvider';
+import { useMe, useSession } from '@/session/SessionProvider';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { Screen } from '@/ui/Screen';
 import { Card } from '@/ui/Card';
@@ -58,6 +58,7 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
 }
 
 export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) {
+  const me = useMe();
   const { onError } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
@@ -67,7 +68,7 @@ export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rates = useQuery({ queryKey: ['rates'], queryFn: () => listRates() });
-  const job = useQuery({ queryKey: ['job', jobId], queryFn: () => getJob(jobId!), enabled: !!jobId });
+  const job = useQuery({ queryKey: ['job', jobId], queryFn: () => (me.role === 'technician' ? getMyJob(jobId!) : getJob(jobId!)), enabled: !!jobId });
 
   useEffect(() => {
     const j = job.data;

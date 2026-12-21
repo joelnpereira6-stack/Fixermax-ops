@@ -10,6 +10,10 @@ import { formatINR, rupeesToPaise } from '@/domain/money';
 import { fmtDate } from '@/lib/dates';
 import { documentHtml } from '@/pdf/documentHtml';
 import { exportPdf } from '@/pdf/exportPdf';
+import { savePdfToPhone } from '@/pdf/savePdf';
+import { waLink } from '@/lib/whatsapp';
+import { useMe } from '@/session/SessionProvider';
+import { Notice } from '@/ui/States';
 import { colors, fonts } from '@/theme/tokens';
 import { Screen } from '@/ui/Screen';
 import { Card } from '@/ui/Card';
@@ -29,7 +33,10 @@ export default function BillView() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const toast = useToast();
+  const me = useMe();
+  const canSend = me.role === 'main_admin' || me.role === 'manager';
   const q = useQuery({ queryKey: ['docs', id], queryFn: () => getDocument(id) });
+  const [saving, setSaving] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [mode, setMode] = useState<PaymentMode>('cash');
   const [amount, setAmount] = useState('');
@@ -38,10 +45,24 @@ export default function BillView() {
   if (!d) return <Screen back title="Bill">{q.error ? <ErrorBox message={toAppError(q.error).message} onRetry={() => q.refetch()} /> : <Skeleton h={300} />}</Screen>;
 
   const share = () => exportPdf(documentHtml(pdfFromDoc(d)), `${d.number} ${d.customer_name}`).catch(() => toast('Could not make the PDF. Try again.', 'error'));
-  const whatsapp = () => {
-    const phone = (d.customer_phone ?? '').replace(/\D/g, '').slice(-10);
-    const text = `Hello ${d.customer_name}, your Fixermax ${d.kind === 'invoice' ? 'invoice' : 'quotation'} ${d.number}: ${formatINR(d.total_paise)}. Thank you!`;
-    Linking.openURL(`https://wa.me/${phone ? '91' + phone : ''}?text=${encodeURIComponent(text)}`);
+  const waText = () => {
+    const kind = d.kind === 'invoice' ? 'invoice' : 'quotation';
+    const items = d.lines.map((l) => `• ${l.description}: ${formatINR(lineAmount(l))}`).join('\n');
+    const due = d.kind === 'invoice' && d.payment_status !== 'paid' ? `\nBalance to pay: ${formatINR(Math.max(d.total_paise - d.paid_paise, 0))}` : '';
+    return `Hello ${d.customer_name},\nYour Fixermax ${kind} ${d.number} (${fmtDate(d.doc_date)}):\n${items}\nTotal: ${formatINR(d.total_paise)}${due}\n\nThank you for choosing Fixermax!\nFixermax · Kazhakuttam, Trivandrum · 8921588369`;
+  };
+  const wa = waLink(d.customer_phone, waText());
+  const whatsapp = () => { if (wa) Linking.openURL(wa).catch(() => toast('WhatsApp is not installed on this phone', 'error')); };
+  const save = async () => {
+    setSaving(true);
+    try {
+      const name = await savePdfToPhone(documentHtml(pdfFromDoc(d)), `${d.number} ${d.customer_name}`);
+      toast(`Saved ${name}`, 'ok');
+    } catch {
+      toast('Not saved. Pick a folder such as Downloads and try again.', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
   const savePayment = async () => {
     const paid = rupeesToPaise(amount);
@@ -64,13 +85,18 @@ export default function BillView() {
 
   return (
     <Screen back title={d.number} right={d.kind === 'invoice' ? <Pill text={pay[0]} bg={pay[1]} fg={pay[2]} /> : <Pill text="Quotation" />}
-      footer={<>
-        <Button title="Share PDF" icon="share" onPress={share} />
+      footer={canSend ? <>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title="WhatsApp note" icon="phone" kind="secondary" size="md" onPress={whatsapp} style={{ flex: 1 }} />
+          <Button title="WhatsApp" icon="chat" onPress={whatsapp} disabled={!wa} style={{ flex: 1 }} testID="bill-whatsapp" />
+          <Button title="Save to phone" icon="download" kind="secondary" onPress={save} loading={saving} style={{ flex: 1 }} testID="bill-save" />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button title="Share PDF" icon="share" kind="secondary" size="md" onPress={share} style={{ flex: 1 }} />
           {d.kind === 'invoice' && d.payment_status !== 'paid' ? <Button title="Add payment" kind="dark" size="md" onPress={() => { setAmount(String(balance / 100)); setSheet(true); }} style={{ flex: 1 }} /> : null}
         </View>
-      </>}>
+      </> : undefined}>
+      {!canSend ? <Notice icon="lock" tone="info" text="The office sends bills to customers. Your bill is saved and visible to the office." /> : null}
+      {canSend && !wa ? <Notice icon="phone" text="No valid mobile number on this bill, so WhatsApp can't open the chat. Use Share PDF instead." /> : null}
       <Card pad={18}>
         <T v="title">{d.customer_name}</T>
         <T v="muted">{[d.customer_phone, d.customer_address].filter(Boolean).join(' · ')}</T>
