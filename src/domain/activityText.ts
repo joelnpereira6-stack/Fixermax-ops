@@ -1,0 +1,53 @@
+import { STATUS_LABEL, type JobStatus } from './jobs';
+import { OUTCOME_LABEL, type LeadOutcome } from './leads';
+import { ROLE_LABEL, type Role } from './roles';
+import { formatINR } from './money';
+
+type Row = { action: string; actor_id: string | null; table_name: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
+const s = (v: unknown) => (v == null ? '' : String(v));
+
+/** One plain sentence per activity-log row. */
+export function activityText(r: Row, names: Record<string, string>): string {
+  const who = (r.actor_id && names[r.actor_id]) || 'Someone';
+  const a = r.after ?? {};
+  const b = r.before ?? {};
+  switch (r.action) {
+    case 'sign_in': return `${who} signed in`;
+    case 'sign_out': return `${who} signed out`;
+    case 'pdf_shared': return `${who} shared a PDF`;
+    case 'admin_create': return `${who} created login ${s(a.username)} (${ROLE_LABEL[a.role as Role] ?? s(a.role)})`;
+    case 'admin_reset_password': return `${who} reset a password`;
+    case 'admin_set_active': return `${who} ${a.active ? 'enabled' : 'disabled'} a login`;
+    case 'admin_update': return `${who} changed a user's details or access`;
+  }
+  const t = r.table_name;
+  if (r.action === 'delete') {
+    const what = t === 'jobs' ? `job #FX-${s(b.job_no)}` : t === 'documents' ? `${s(b.kind)} ${s(b.number)}` : t === 'leads' ? `lead ${s(b.name)}` : (t ?? 'a record');
+    return `${who} deleted ${what}`;
+  }
+  if (t === 'jobs') {
+    if (r.action === 'insert') return `${who} created job #FX-${s(a.job_no)} for ${s(a.customer_name)}`;
+    if (a.status !== b.status) {
+      return `${who} moved job #FX-${s(a.job_no)} (${s(a.customer_name)}): ${STATUS_LABEL[b.status as JobStatus] ?? s(b.status)} → ${STATUS_LABEL[a.status as JobStatus] ?? s(a.status)}`;
+    }
+    if (a.technician_id !== b.technician_id) return `${who} reassigned job #FX-${s(a.job_no)}`;
+    return `${who} edited job #FX-${s(a.job_no)}`;
+  }
+  if (t === 'documents') {
+    if (r.action === 'insert') return `${who} made ${s(a.kind)} ${s(a.number)} for ${s(a.customer_name)} · ${formatINR(Number(a.total_paise ?? 0))}`;
+    if (a.payment_status !== b.payment_status) return `${who} recorded a payment on ${s(a.number)}`;
+    return `${who} edited ${s(a.kind)} ${s(a.number)}`;
+  }
+  if (t === 'leads') {
+    if (r.action === 'insert') return `${who} added lead ${s(a.name)}`;
+    if (a.telecaller_id !== b.telecaller_id) return `${who} reassigned lead ${s(a.name)}`;
+    return `${who} updated lead ${s(a.name)}`;
+  }
+  if (t === 'lead_calls') return `${who} logged a call: ${OUTCOME_LABEL[a.outcome as LeadOutcome] ?? s(a.outcome)}${a.follow_up_on ? ` (${s(a.follow_up_on)})` : ''}`;
+  if (t === 'attendance') return r.action === 'insert' ? `${who} checked in` : a.check_out_at && !b.check_out_at ? `${who} checked out` : `${who} updated attendance`;
+  if (t === 'photos') return `${who} added a photo`;
+  if (t === 'rate_items') return `${who} ${r.action === 'insert' ? 'added' : 'changed'} rate ${s(a.name)}`;
+  if (t === 'profiles') return `${who} changed a user profile`;
+  if (t === 'job_events') return `${who} recorded a job step`;
+  return `${who} ${r.action} ${t ?? ''}`.trim();
+}
