@@ -28,7 +28,8 @@ export function listDocuments(f: { kind?: DocKind; createdBy?: string; jobId?: s
   if (f.kind) q = q.eq('kind', f.kind);
   if (f.createdBy) q = q.eq('created_by', f.createdBy);
   if (f.jobId) q = q.eq('job_id', f.jobId);
-  if (f.search) q = q.or(`customer_name.ilike.%${f.search.replace(/[%,]/g, '')}%,number.ilike.%${f.search.replace(/[%,]/g, '')}%`);
+  const term = f.search?.replace(/[%,()*\\"]/g, ' ').trim();
+  if (term) q = q.or(`customer_name.ilike.%${term}%,number.ilike.%${term}%`);
   return many(q.returns<Doc[]>());
 }
 export const getDocument = (id: string) => one(supabase.from('documents').select('*').eq('id', id).single<Doc>());

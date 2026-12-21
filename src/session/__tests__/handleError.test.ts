@@ -15,3 +15,11 @@ test('other errors only show the message', async () => {
   expect(signOut).not.toHaveBeenCalled();
   expect(toast).toHaveBeenCalledWith('Add at least one photo for this step', 'error');
 });
+
+import { shouldSignOut } from '../handleError';
+test('re-check signs out only when the account is gone or disabled, never when offline', () => {
+  expect(shouldSignOut(new AppError('inactive', 'x'))).toBe(true);
+  expect(shouldSignOut(new AppError('rule', 'Not found. It may have been removed.'))).toBe(true);
+  expect(shouldSignOut(new AppError('offline', 'x'))).toBe(false);
+  expect(shouldSignOut(new AppError('unknown', 'x'))).toBe(false);
+});

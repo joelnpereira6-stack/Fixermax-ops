@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { supabase } from '@/api/supabase';
 import { getProfile, signOut as apiSignOut } from '@/api/auth';
 import type { Profile } from '@/api/types';
 import { useToast } from '@/ui/Toast';
-import { handleAppError } from './handleError';
+import { handleAppError, shouldSignOut } from './handleError';
 
 type Session = {
   profile: Profile | null;
@@ -42,6 +43,30 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [load]);
 
   const signOut = useCallback(async () => { await apiSignOut(); setProfile(null); }, []);
+
+  // Re-check the signed-in account when the app comes back to the front and every 5 minutes,
+  // so a login the admin disabled is signed out promptly (offline never signs anyone out).
+  const uid = profile?.id;
+  const checking = useRef(false);
+  useEffect(() => {
+    if (!uid) return;
+    const recheck = async () => {
+      if (checking.current) return;
+      checking.current = true;
+      try {
+        const p = await getProfile(uid);
+        if (!p.active) throw Object.assign(new Error('Your account is disabled'), { code: '42501' });
+        setProfile(p);
+      } catch (e) {
+        if (shouldSignOut(e)) { await supabase.auth.signOut().catch(() => undefined); setProfile(null); toast('Your account is disabled. Contact the admin.', 'error'); }
+      } finally {
+        checking.current = false;
+      }
+    };
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') recheck(); });
+    const timer = setInterval(recheck, 5 * 60 * 1000);
+    return () => { sub.remove(); clearInterval(timer); };
+  }, [uid, toast]);
   const onError = useCallback((e: unknown) => handleAppError(e, { signOut, toast }), [signOut, toast]);
 
   const value = useMemo(() => ({ profile, loading, refresh: load, setProfile, signOut, onError }), [profile, loading, load, signOut, onError]);

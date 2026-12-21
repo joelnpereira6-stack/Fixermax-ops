@@ -16,15 +16,14 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply(405, { ok: false, error: 'Use POST' });
 
   const url = Deno.env.get('SUPABASE_URL')!;
-  const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const jwt = req.headers.get('Authorization') ?? '';
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!token) return reply(401, { ok: false, error: 'Please sign in again' });
 
-  const asCaller = createClient(url, anon, { global: { headers: { Authorization: jwt } } });
-  const { data: who } = await asCaller.auth.getUser();
-  if (!who?.user) return reply(401, { ok: false, error: 'Please sign in again' });
-
+  // Verify the caller's session token with the server-side client (no anon key needed).
   const admin = createClient(url, service, { auth: { persistSession: false } });
+  const { data: who } = await admin.auth.getUser(token);
+  if (!who?.user) return reply(401, { ok: false, error: 'Please sign in again' });
   const { data: caller } = await admin.from('profiles').select('id, role, sections, active').eq('id', who.user.id).single();
   if (!caller || !caller.active) return reply(403, { ok: false, error: 'Your account is disabled' });
 
