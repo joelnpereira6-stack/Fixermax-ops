@@ -1,0 +1,73 @@
+# Builds the Fixermax Ops Android APK on GitHub's free servers.
+# Runs on every push to main, or by hand: Actions tab > "Build Android APK" > Run workflow.
+# The finished APK is attached to a GitHub Release, so it can be downloaded straight from a phone.
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Public client settings (the publishable key is safe to ship in an app).
+      EXPO_PUBLIC_SUPABASE_URL: https://uhibcvbiilqdxjoawbkf.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_QwsJETAuskbAxYbDLd58BA_QRfC9fKq
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install
+        run: npm ci
+
+      - name: Check the code
+        run: |
+          npx tsc --noEmit
+          npx jest --ci
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Name the file
+        run: cp android/app/build/outputs/apk/release/app-release.apk Fixermax-Ops.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fixermax-Ops-apk
+          path: Fixermax-Ops.apk
+
+      - name: Publish as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Fixermax Ops build ${{ github.run_number }}
+          body: Download Fixermax-Ops.apk below on your Android phone and open it to install.
+          files: Fixermax-Ops.apk

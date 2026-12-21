@@ -1,13 +1,27 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
   "build": {
     "preview": {
-      "android": { "buildType": "apk" },
+      "android": {
+        "buildType": "apk"
+      },
       "distribution": "internal",
-      "env": {}
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://uhibcvbiilqdxjoawbkf.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_QwsJETAuskbAxYbDLd58BA_QRfC9fKq"
+      }
     },
     "production": {
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://uhibcvbiilqdxjoawbkf.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_QwsJETAuskbAxYbDLd58BA_QRfC9fKq"
+      }
     }
   }
 }

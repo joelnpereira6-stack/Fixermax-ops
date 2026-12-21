@@ -113,3 +113,6 @@ create policy lead_calls_delete on public.lead_calls for delete to authenticated
 
 -- activity log: main admin reads; nobody edits (rows are written by triggers only)
 create policy activity_select on public.activity_log for select to authenticated using (public.is_admin());
+
+-- Supabase also grants table access to the anon role; signed-out visitors get nothing.
+revoke all on all tables in schema public from anon;
