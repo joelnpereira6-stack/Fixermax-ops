@@ -612,8 +612,3 @@ end $$;
 revoke all on function public.import_leads(jsonb, uuid, text) from public, anon;
 grant execute on function public.import_leads(jsonb, uuid, text) to authenticated;
 
--- ============ server-only settings (e.g. the build publishing key) ============
--- No policies and no grants: only server functions using the service key can read it.
-create table public.app_secrets (name text primary key, value text not null, updated_at timestamptz not null default now());
-alter table public.app_secrets enable row level security;
-revoke all on public.app_secrets from public, anon, authenticated;

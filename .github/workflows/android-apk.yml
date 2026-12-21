@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # lets the build prove to Supabase that it is this repository's main branch
 
 concurrency:
   group: apk
@@ -26,7 +27,6 @@ jobs:
       GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
       # Every build gets a higher version code, so it installs over the previous one.
       BUILD_NUMBER: ${{ github.run_number }}
-      PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -67,13 +67,14 @@ jobs:
         run: npm run test:db
 
       - name: Publish to the in-app update popup
-        if: ${{ env.PUBLISH_TOKEN != '' }}
+        if: ${{ github.ref == 'refs/heads/main' }}
         env:
           NOTES: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           FN="$EXPO_PUBLIC_SUPABASE_URL/functions/v1/publish-build"
-          H=(-H "x-publish-token: $PUBLISH_TOKEN" -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json")
+          OIDC=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=fixermax-publish" | jq -r .value)
+          H=(-H "x-github-oidc: $OIDC" -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json")
           SIGNED=$(curl -fsS -X POST "${H[@]}" -d "{\"op\":\"start\",\"version_code\":$BUILD_NUMBER}" "$FN" | jq -r .signed_url)
           curl -fsS -X PUT -H "Content-Type: application/vnd.android.package-archive" --data-binary @Fixermax-Ops.apk "$SIGNED" > /dev/null
           SIZE=$(stat -c %s Fixermax-Ops.apk)

@@ -379,12 +379,3 @@ test('only people with Leads access can import', async () => {
   await assert.rejects(s.db.query(`select import_leads('[{"name":"x","phone":"9847012345"}]'::jsonb, null, null)`));
 });
 
-test('server-only settings cannot be read by any signed-in user, not even the main admin', async () => {
-  const s = await setup();
-  await asSuper(s.db);
-  await s.db.query(`insert into app_secrets(name, value) values ('publish_token', 'x')`);
-  for (const u of [s.admin, s.tech1]) {
-    await as(s.db, u);
-    await assert.rejects(s.db.query('select value from app_secrets'));
-  }
-});
