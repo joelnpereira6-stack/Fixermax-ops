@@ -24,6 +24,9 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: https://uhibcvbiilqdxjoawbkf.supabase.co
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_QwsJETAuskbAxYbDLd58BA_QRfC9fKq
       GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+      # Every build gets a higher version code, so it installs over the previous one.
+      BUILD_NUMBER: ${{ github.run_number }}
+      PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -54,10 +57,28 @@ jobs:
 
       - name: Build the APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        # arm64 only: every Android phone from the last ~7 years; about a third of the size.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
       - name: Name the file
         run: cp android/app/build/outputs/apk/release/app-release.apk Fixermax-Ops.apk
+
+      - name: Run database tests
+        run: npm run test:db
+
+      - name: Publish to the in-app update popup
+        if: ${{ env.PUBLISH_TOKEN != '' }}
+        env:
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          FN="$EXPO_PUBLIC_SUPABASE_URL/functions/v1/publish-build"
+          H=(-H "x-publish-token: $PUBLISH_TOKEN" -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json")
+          SIGNED=$(curl -fsS -X POST "${H[@]}" -d "{\"op\":\"start\",\"version_code\":$BUILD_NUMBER}" "$FN" | jq -r .signed_url)
+          curl -fsS -X PUT -H "Content-Type: application/vnd.android.package-archive" --data-binary @Fixermax-Ops.apk "$SIGNED" > /dev/null
+          SIZE=$(stat -c %s Fixermax-Ops.apk)
+          NOTE=$(printf '%s' "${NOTES:-}" | head -n1 | jq -Rs .)
+          curl -fsS -X POST "${H[@]}" -d "{\"op\":\"finish\",\"version_code\":$BUILD_NUMBER,\"version_name\":\"1.0.$BUILD_NUMBER\",\"size_bytes\":$SIZE,\"notes\":$NOTE}" "$FN"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -10,6 +10,7 @@ import { ToastHost } from '@/ui/Toast';
 import { Splash } from '@/ui/Splash';
 import { SessionProvider, useSession } from '@/session/SessionProvider';
 import '@/features/tracking/tracker';
+import { UpdatePrompt } from '@/features/update/UpdatePrompt';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 const queryClient = new QueryClient({
@@ -22,8 +23,16 @@ function Gate() {
   const done = useCallback(() => setAnimDone(true), []);
   if (loading || !animDone) return <Splash onDone={done} />;
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />
+      <SignedInOnly><UpdatePrompt /></SignedInOnly>
+    </>
   );
+}
+
+function SignedInOnly({ children }: { children: React.ReactNode }) {
+  const { profile } = useSession();
+  return profile ? <>{children}</> : null;
 }
 
 export default function RootLayout() {
