@@ -12,7 +12,7 @@ import CompleteJob from '../jobs/[id]/complete';
 const J = jobs as jest.Mocked<typeof jobs>;
 const job = (over: object = {}) => ({ id: 'job-1', job_no: 1024, customer_name: 'Omega', status: 'reached_site', photos_required_complete: false, created_at: '2026-12-22T00:00:00Z', ...over }) as never;
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { jest.clearAllMocks(); require('@/api/authStorage').authStorage.clear(); });
 
 test('required photos: submitting with none shows a message and saves nothing', async () => {
   J.getJob.mockResolvedValue(job({ photos_required_complete: true }));

@@ -4,18 +4,12 @@ import { many, one, run } from './call';
 import { AppError } from './errors';
 import { compressPlan, JPEG_QUALITY, photoPath } from './photoPlan';
 import type { Photo } from './types';
+import { newId } from '@/lib/id';
 
 export type PickedPhoto = { uri: string; width: number; height: number };
 const BUCKET = 'photos';
 
-function newId(): string {
-  // RFC4122 v4 without depending on crypto.randomUUID (not on every Android WebView/Hermes build)
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
-export { newId };
+export { newId } from '@/lib/id';
 
 /** Shrinks to 1600px / JPEG 0.6 (≈200–300 KB), uploads, and links the photo to its record. */
 export async function uploadPhoto(p: PickedPhoto, owner: { table: 'attendance' | 'jobs' | 'leads' | 'documents'; id: string; step?: string }): Promise<Photo> {
