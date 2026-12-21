@@ -578,3 +578,36 @@ begin
 end $$;
 revoke all on function public.tech_month_summary(uuid, date) from public, anon;
 grant execute on function public.tech_month_summary(uuid, date) to authenticated;
+
+-- ============ import leads from a spreadsheet ============
+-- Each row: name, phone, area, email, map_url, address, alt_phone, notes. Fills customer details that are still empty.
+create or replace function public.import_leads(p_rows jsonb, p_telecaller uuid, p_source text) returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  r jsonb;
+  n integer := 0;
+  cid uuid;
+begin
+  if not public.has_section('leads') then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if jsonb_array_length(coalesce(p_rows, '[]'::jsonb)) > 5000 then raise exception 'Import at most 5000 rows at a time'; end if;
+  for r in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    if public.norm_phone(r ->> 'phone') is null then continue; end if;
+    insert into public.leads(name, phone, area, source, notes, telecaller_id)
+    values (coalesce(nullif(trim(r ->> 'name'), ''), 'Unknown'), public.norm_phone(r ->> 'phone'), nullif(trim(r ->> 'area'), ''),
+            nullif(trim(p_source), ''), nullif(trim(r ->> 'notes'), ''), p_telecaller)
+    returning customer_id into cid;
+    update public.customers set
+      area = coalesce(area, nullif(trim(r ->> 'area'), '')),
+      email = coalesce(email, nullif(lower(trim(r ->> 'email')), '')),
+      map_url = coalesce(map_url, nullif(trim(r ->> 'map_url'), '')),
+      address = coalesce(address, nullif(trim(r ->> 'address'), '')),
+      alt_phone = coalesce(alt_phone, nullif(trim(r ->> 'alt_phone'), '')),
+      source = coalesce(source, nullif(trim(p_source), '')),
+      updated_at = now()
+    where id = cid;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.import_leads(jsonb, uuid, text) from public, anon;
+grant execute on function public.import_leads(jsonb, uuid, text) to authenticated;

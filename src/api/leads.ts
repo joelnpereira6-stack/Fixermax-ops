@@ -20,3 +20,7 @@ export const leadCalls = (leadId: string) =>
 export const convertLead = (leadId: string, technicianId: string | null, scheduledAt: string | null) =>
   one(supabase.rpc('convert_lead', { p_lead: leadId, p_technician: technicianId, p_scheduled: scheduledAt }).single<Job>());
 export const getLead = (id: string) => one(supabase.from('leads').select('*').eq('id', id).single<Lead>());
+
+/** Imports spreadsheet rows as leads; fills empty customer details. Returns how many were added. */
+export const importLeads = (rows: object[], telecallerId: string | null, source: string | null) =>
+  run(supabase.rpc('import_leads', { p_rows: rows, p_telecaller: telecallerId, p_source: source })) as Promise<number>;

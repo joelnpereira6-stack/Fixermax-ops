@@ -351,3 +351,30 @@ test('month report marks worked days and totals collection, advances and expense
   await as(s.db, s.tech2);
   await assert.rejects(s.db.query(`select tech_month_summary($1, current_date)`, [s.tech1]));
 });
+
+// ---------- importing leads from a spreadsheet ----------
+test('import adds leads and fills empty customer details without overwriting saved ones', async () => {
+  const s = await setup();
+  const existing = await addLead(s.db, { phone: '9847012345' });
+  await as(s.db, s.admin);
+  await s.db.query(`select update_customer($1, '{"email":"kept@example.com"}'::jsonb)`, [existing.customer_id]);
+  const rows_ = [
+    { name: 'Anil', phone: '9847012345', area: 'Kowdiar', email: 'new@example.com', map_url: 'https://maps.app.goo.gl/x', address: 'TC 1/2', notes: 'Hot lead' },
+    { name: 'Meera', phone: '9847012346', area: 'Pattom', email: null, map_url: null, address: null, notes: null },
+  ];
+  const n = (await rows(s.db, `select import_leads($1::jsonb, $2, 'Instagram') as n`, [JSON.stringify(rows_), s.tele1]))[0].n;
+  assert.equal(n, 2);
+  const c = (await rows(s.db, `select email, map_url, address, area from customers where phone='9847012345'`))[0];
+  assert.equal(c.email, 'kept@example.com');
+  assert.equal(c.map_url, 'https://maps.app.goo.gl/x');
+  assert.equal(c.address, 'TC 1/2');
+  const leads = await rows(s.db, `select name, source, telecaller_id from leads where source='Instagram' order by name`);
+  assert.deepEqual(leads.map((l) => l.name), ['Anil', 'Meera']);
+  assert.ok(leads.every((l) => l.telecaller_id === s.tele1));
+});
+
+test('only people with Leads access can import', async () => {
+  const s = await setup();
+  await as(s.db, s.tele1);
+  await assert.rejects(s.db.query(`select import_leads('[{"name":"x","phone":"9847012345"}]'::jsonb, null, null)`));
+});
