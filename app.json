@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFC800",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,14 +25,26 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Fixermax",
+      "shortName": "Fixermax",
+      "themeColor": "#141414",
+      "backgroundColor": "#141414"
     },
     "plugins": [
       "expo-router",
       "expo-sqlite",
       "expo-sharing",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 260,
+          "backgroundColor": "#141414",
+          "resizeMode": "contain"
+        }
+      ],
       "expo-location",
       "expo-image-picker"
     ],

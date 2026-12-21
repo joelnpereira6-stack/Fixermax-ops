@@ -1,17 +1,44 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useAppFonts } from '@/theme/useAppFonts';
 import { colors } from '@/theme/tokens';
-import { View } from 'react-native';
-import { Logo } from '@/ui/Logo';
+import { ToastHost } from '@/ui/Toast';
+import { Splash } from '@/ui/Splash';
+import { SessionProvider, useSession } from '@/session/SessionProvider';
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: true }, mutations: { retry: 0 } },
+});
+
+function Gate() {
+  const { loading } = useSession();
+  const [animDone, setAnimDone] = useState(false);
+  const done = useCallback(() => setAnimDone(true), []);
+  if (loading || !animDone) return <Splash onDone={done} />;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }} />
+  );
+}
 
 export default function RootLayout() {
-  const ready = useAppFonts();
-  if (!ready) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
-        <Logo variant="reverse" width={260} />
-      </View>
-    );
-  }
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
+  const fonts = useAppFonts();
+  useEffect(() => { if (fonts) SplashScreen.hideAsync().catch(() => undefined); }, [fonts]);
+  if (!fonts) return null; // native splash stays up until fonts are ready
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastHost>
+          <SessionProvider>
+            <StatusBar style="dark" />
+            <Gate />
+          </SessionProvider>
+        </ToastHost>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
 }
