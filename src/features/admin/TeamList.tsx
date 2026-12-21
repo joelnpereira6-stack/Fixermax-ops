@@ -1,0 +1,40 @@
+import { Linking, Pressable, View } from 'react-native';
+import type { TeamRow } from '@/api/attendance';
+import type { Job } from '@/api/types';
+import { ROLE_LABEL } from '@/domain/roles';
+import { fmtTime } from '@/lib/dates';
+import { mapsLink } from '@/lib/location';
+import { colors } from '@/theme/tokens';
+import { Icon } from '@/ui/Icon';
+import { Pill, StatusPill } from '@/ui/Pill';
+import { T } from '@/ui/Text';
+
+export function TeamList({ team, jobs }: { team: TeamRow[]; jobs: Job[] }) {
+  return (
+    <View>
+      {team.map((p) => {
+        const a = p.attendance;
+        const current = jobs.find((j) => j.technician_id === p.id && ['accepted', 'reached_site'].includes(j.status));
+        return (
+          <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line, flexWrap: 'wrap' }}>
+            <View style={{ width: 40, height: 40, borderRadius: 999, backgroundColor: a ? colors.yellow : colors.line, alignItems: 'center', justifyContent: 'center' }}>
+              <T v="bodyBold">{p.full_name.slice(0, 1).toUpperCase()}</T>
+            </View>
+            <View style={{ flex: 1, minWidth: 140 }}>
+              <T v="bodyBold">{p.full_name}</T>
+              <T v="small">{ROLE_LABEL[p.role]}{a ? ` · in ${fmtTime(a.check_in_at)}${a.check_out_at ? ` · out ${fmtTime(a.check_out_at)}` : ''}` : ''}</T>
+            </View>
+            {a ? <Pill text={a.check_out_at ? 'Checked out' : 'Checked in'} bg={a.check_out_at ? colors.line : colors.successBg} fg={a.check_out_at ? colors.grey : colors.success} /> : <Pill text="Not checked in" bg={colors.dangerBg} fg={colors.danger} />}
+            {current ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T v="small">{current.customer_name}</T><StatusPill status={current.status} /></View> : null}
+            {a ? (
+              <Pressable accessibilityRole="link" accessibilityLabel={`Open ${p.full_name}'s check-in location on the map`} onPress={() => Linking.openURL(mapsLink(a.check_in_lat, a.check_in_lng))}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6 }}>
+                <Icon name="pin" size={16} /><T v="bodyBold" style={{ fontSize: 13, textDecorationLine: 'underline' }}>Map</T>
+              </Pressable>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
