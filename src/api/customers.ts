@@ -22,3 +22,5 @@ export function searchCustomers(term: string) {
   }
   return many(q.returns<Customer[]>());
 }
+
+export const getCustomer = (id: string) => one(supabase.from('customers').select('*').eq('id', id).single<Customer>());

@@ -37,3 +37,11 @@ export async function photoUrls(paths: string[]): Promise<Record<string, string>
   const data = await run(supabase.storage.from(BUCKET).createSignedUrls(paths, 3600));
   return Object.fromEntries((data ?? []).filter((d) => d.signedUrl).map((d) => [d.path as string, d.signedUrl as string]));
 }
+
+/** Photos for many records at once, with signed links. */
+export async function photosFor(table: string, ids: string[]) {
+  if (!ids.length) return [] as (Photo & { url?: string })[];
+  const list = await many(supabase.from('photos').select('*').eq('owner_table', table).in('owner_id', ids).order('at').returns<Photo[]>());
+  const urls = await photoUrls(list.map((p) => p.path));
+  return list.map((p) => ({ ...p, url: urls[p.path] }));
+}

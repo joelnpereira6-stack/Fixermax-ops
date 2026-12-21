@@ -11,7 +11,7 @@ export default function CallsLayout() {
   const { profile, signOut } = useSession();
   return (
     <RoleGate roles={['telecaller']}>
-      {profile ? <AppShell items={ITEMS} me={profile} onSignOut={signOut} hideBar={(p) => /^\/calls\/lead\//.test(p)} /> : null}
+      {profile ? <AppShell items={ITEMS} me={profile} onSignOut={signOut} hideBar={(p) => /^\/calls\/(lead|customer)\//.test(p)} /> : null}
     </RoleGate>
   );
 }

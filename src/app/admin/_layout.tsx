@@ -9,7 +9,7 @@ export default function AdminLayout() {
   return (
     <RoleGate roles={['main_admin', 'manager']}>
       {profile ? <AppShell items={items} phoneItems={adminPhoneNav(items)} me={profile} onSignOut={signOut}
-        hideBar={(p) => /^\/admin\/(jobs|users|leads)\/[^/]+/.test(p)} /> : null}
+        hideBar={(p) => /^\/admin\/(jobs|users|leads|staff|customers)\/[^/]+/.test(p)} /> : null}
     </RoleGate>
   );
 }

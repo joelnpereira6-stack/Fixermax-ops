@@ -1,7 +1,8 @@
 import { RefreshControl, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { teamToday } from '@/api/attendance';
+import { teamDaySummary, teamToday } from '@/api/attendance';
+import { istDate } from '@/lib/dates';
 import { listJobs } from '@/api/jobs';
 import { toAppError } from '@/api/errors';
 import { can } from '@/domain/roles';
@@ -21,7 +22,8 @@ export default function Team() {
   const ok = can(me, 'view', 'team');
   const team = useQuery({ queryKey: ['team'], queryFn: teamToday, enabled: ok });
   const jobs = useQuery({ queryKey: ['jobs', 'open'], queryFn: () => listJobs({ statuses: ['accepted', 'reached_site'] }), enabled: ok });
-  useLive(['attendance', 'jobs'], [['team'], ['jobs']]);
+  const day = useQuery({ queryKey: ['team', 'day', istDate()], queryFn: () => teamDaySummary(istDate()), enabled: ok });
+  useLive(['attendance', 'jobs', 'documents'], [['team'], ['jobs']]);
   if (!ok) return <NoAccess />;
   return (
     <Screen contentStyle={{ maxWidth: 1000 }} refreshControl={<RefreshControl refreshing={team.isRefetching} onRefresh={() => { team.refetch(); }} />}>
@@ -32,7 +34,7 @@ export default function Team() {
       <T v="muted">{fmtLongDay()} · check-ins update live</T>
       {team.isLoading ? <Skeleton h={240} /> : team.error ? <ErrorBox message={toAppError(team.error).message} onRetry={() => team.refetch()} /> : !team.data?.length ? (
         <Empty icon="users" title="No team members yet" text="Tap Add user to create technician and telecaller logins." />
-      ) : <Card pad={18}><TeamList team={team.data} jobs={jobs.data ?? []} /></Card>}
+      ) : <Card pad={18}><TeamList team={team.data} jobs={jobs.data ?? []} day={day.data} /></Card>}
     </Screen>
   );
 }

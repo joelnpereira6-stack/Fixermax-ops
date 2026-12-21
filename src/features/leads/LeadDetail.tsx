@@ -17,6 +17,11 @@ import { ErrorBox, Skeleton } from '@/ui/States';
 import { useToast } from '@/ui/Toast';
 import { TechPicker } from '@/features/admin/TechPicker';
 import { OutcomeSheet } from './OutcomeSheet';
+import { getCustomer } from '@/api/customers';
+import { useMe } from '@/session/SessionProvider';
+import { Icon } from '@/ui/Icon';
+import { Pressable } from 'react-native';
+import { CustomerEditSheet } from '@/features/customers/CustomerEditSheet';
 
 export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean }) {
   const qc = useQueryClient();
@@ -24,7 +29,10 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
   const lead = useQuery({ queryKey: ['leads', 'one', id], queryFn: () => getLead(id) });
   const calls = useQuery({ queryKey: ['leads', 'calls', id], queryFn: () => leadCalls(id) });
   const techs = useQuery({ queryKey: ['staff', 'technician'], queryFn: () => listStaff('technician'), enabled: canConvert });
+  const me = useMe();
   const [outcome, setOutcome] = useState(false);
+  const [details, setDetails] = useState(false);
+  const cust = useQuery({ queryKey: ['customer', 'row', lead.data?.customer_id], queryFn: () => getCustomer(lead.data!.customer_id!), enabled: !!lead.data?.customer_id });
   const [convert, setConvert] = useState(false);
   const [tech, setTech] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,6 +66,24 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
         {l.notes ? <T>{l.notes}</T> : null}
         {l.source ? <T v="small">Source: {l.source}</T> : null}
       </Card>
+      {cust.data ? (
+        <Card pad={18}>
+          <T v="label">Customer</T>
+          <Pressable disabled={!cust.data.map_url} onPress={() => cust.data?.map_url && Linking.openURL(cust.data.map_url)} style={{ flexDirection: 'row', gap: 8 }}>
+            <Icon name="pin" size={18} color={colors.grey} />
+            <T style={{ flex: 1, textDecorationLine: cust.data.map_url ? 'underline' : 'none' }}>
+              {[cust.data.address, cust.data.area].filter(Boolean).join(', ') || 'No location yet. Ask the customer and add it.'}{cust.data.map_url ? '  ↗' : ''}
+            </T>
+          </Pressable>
+          {cust.data.ac_units ? <T v="small">AC: {cust.data.ac_units}</T> : null}
+          {cust.data.email ? <T v="small">{cust.data.email}</T> : null}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Edit details" icon="file" kind="secondary" size="md" onPress={() => setDetails(true)} style={{ flex: 1 }} testID="lead-customer-details" />
+            <Button title="Full profile" icon="user" kind="secondary" size="md" style={{ flex: 1 }}
+              onPress={() => router.push(me.role === 'telecaller' ? `/calls/customer/${cust.data!.id}` : `/admin/customers/${cust.data!.id}`)} />
+          </View>
+        </Card>
+      ) : null}
       <Card pad={18}>
         <T v="label">Calls</T>
         {calls.isLoading ? <Skeleton h={60} /> : !calls.data?.length ? <T v="muted">Not called yet</T> : calls.data.map((c) => (
@@ -67,7 +93,8 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
           </View>
         ))}
       </Card>
-      <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async () => { setOutcome(false); toast('Call saved', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); }} />
+      <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async () => { setOutcome(false); toast('Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); if (cust.data) setDetails(true); }} />
+      {cust.data ? <CustomerEditSheet customer={cust.data} visible={details} onClose={() => setDetails(false)} /> : null}
       <Sheet visible={convert} onClose={() => setConvert(false)} title="Create job" footer={<Button title="Create job" onPress={doConvert} loading={busy} />}>
         <T v="muted">Name, phone and area come from the lead. You can add the date and AC details on the job.</T>
         <TechPicker techs={techs.data ?? []} value={tech} onChange={setTech} />

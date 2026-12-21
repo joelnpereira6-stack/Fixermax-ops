@@ -11,9 +11,12 @@ export function adminNav(me: Pick<Profile, 'role' | 'sections'>): NavItem[] {
     { href: '/admin/bills', label: 'Bills', icon: 'receipt', ok: can(me, 'view', 'bills') },
     { href: '/admin/quotes', label: 'Quotations', icon: 'file', ok: can(me, 'view', 'quotations') },
     { href: '/admin/leads', label: 'Leads', icon: 'list', ok: can(me, 'view', 'leads') },
+    { href: '/admin/customers', label: 'Customers', icon: 'users', ok: can(me, 'view', 'leads') || can(me, 'view', 'jobs') || can(me, 'view', 'bills') },
+    { href: '/admin/expenses', label: 'Expenses', icon: 'wallet', ok: can(me, 'view', 'expenses') },
     { href: '/admin/rates', label: 'Rate list', icon: 'tag', ok: can(me, 'edit', 'bills') || can(me, 'edit', 'quotations') },
     { href: '/admin/users', label: 'Users', icon: 'user', ok: me.role === 'main_admin' || can(me, 'view', 'team') || can(me, 'view', 'leads') },
     { href: '/admin/activity', label: 'Activity log', icon: 'activity', ok: can(me, 'view', 'activity') },
+    { href: '/admin/export', label: 'Export', icon: 'download', ok: can(me, 'view', 'export') },
   ];
   return all.filter((n) => n.ok).map(({ ok: _ok, ...n }) => n);
 }

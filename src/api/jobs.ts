@@ -43,3 +43,9 @@ export function setJobStatus(
       .single<Job>(),
   );
 }
+
+export type EventWithJob = JobEvent & { jobs: Pick<Job, 'id' | 'job_no' | 'customer_name' | 'address' | 'work_done' | 'job_type'> | null };
+/** Every job step a person did in a time window, with the job it belongs to (office view). */
+export const eventsByUser = (userId: string, fromIso: string, toIso: string) =>
+  many(supabase.from('job_events').select('*, jobs(id, job_no, customer_name, address, work_done, job_type)')
+    .eq('by_user', userId).gte('at', fromIso).lt('at', toIso).order('at').returns<EventWithJob[]>());
