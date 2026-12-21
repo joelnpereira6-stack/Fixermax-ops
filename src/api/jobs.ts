@@ -22,7 +22,7 @@ export function listMyJobs(f: { statuses?: JobStatus[] } = {}) {
   return many(q.returns<Job[]>());
 }
 export const getMyJob = (id: string) => one(supabase.from('tech_jobs').select('*').eq('id', id).single<Job>());
-export const jobsForCustomerFields = (from: string, to: string) =>
+export const jobsCreatedBetween = (from: string, to: string) => // from/to: ISO times
   many(supabase.from('jobs').select('*').is('deleted_at', null).gte('created_at', from).lt('created_at', to).order('created_at').returns<Job[]>());
 export const createJob = (input: JobInput) => one(supabase.from('jobs').insert(input).select('*').single<Job>());
 export const updateJob = (id: string, patch: Partial<JobInput>) => one(supabase.from('jobs').update(patch).eq('id', id).select('*').single<Job>());

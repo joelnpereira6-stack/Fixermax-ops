@@ -35,3 +35,7 @@ export function listDocuments(f: { kind?: DocKind; createdBy?: string; jobId?: s
 export const getDocument = (id: string) => one(supabase.from('documents').select('*').eq('id', id).single<Doc>());
 export const updatePayment = (id: string, p: { payment_status: PaymentStatus; payment_mode: PaymentMode | null; paid_paise: number }) =>
   one(supabase.from('documents').update(p).eq('id', id).select('*').single<Doc>());
+
+/** Invoices or quotations dated in a range, for reports. */
+export const documentsBetween = (kind: DocKind, from: string, to: string) =>
+  many(supabase.from('documents').select('*').eq('kind', kind).is('deleted_at', null).gte('doc_date', from).lte('doc_date', to).order('doc_date').limit(10000).returns<Doc[]>());

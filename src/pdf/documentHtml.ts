@@ -27,7 +27,7 @@ export const BUSINESS = {
   slogan: 'Quick service on your doorstep',
 };
 
-const esc = (s: string | null | undefined) =>
+export const esc = (s: string | null | undefined) =>
   (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const dmy = (iso: string) => {
   const [y, m, d] = iso.slice(0, 10).split('-');
@@ -36,7 +36,7 @@ const dmy = (iso: string) => {
 const qty = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
 const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', bank: 'Bank transfer' };
 
-function badgeSvg(kind: 'logo' | 'mark', width: number, c: { box: string; text: string; slash: string }) {
+export function badgeSvg(kind: 'logo' | 'mark', width: number, c: { box: string; text: string; slash: string }) {
   const g = kind === 'logo' ? LOGO : MARK;
   const h = (width * BADGE_H) / g.width;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${h.toFixed(1)}" viewBox="0 0 ${g.width} ${BADGE_H}" role="img" aria-label="Fixermax">
