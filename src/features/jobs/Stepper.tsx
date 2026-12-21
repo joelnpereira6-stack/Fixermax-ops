@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
+import { mapsLink } from '@/lib/location';
 import type { JobEvent } from '@/api/types';
 import type { JobStatus } from '@/domain/jobs';
 import { colors } from '@/theme/tokens';
@@ -33,6 +34,14 @@ export function Stepper({ status, events, createdAt }: { status: JobStatus; even
             )}
             <T v={state === 'now' ? 'bodyBold' : 'body'} style={{ flex: 1, color: state === 'next' ? '#8A8A86' : colors.black }}>{s.label}</T>
             {state === 'done' && t ? <T v="small">{fmtTime(t)}</T> : null}
+            {(() => {
+              const e = events.find((x) => x.status === s.status);
+              return state === 'done' && e?.lat != null && e?.lng != null ? (
+                <Pressable accessibilityRole="link" accessibilityLabel={`Where ${s.label.toLowerCase()} was marked`} onPress={() => Linking.openURL(mapsLink(e.lat!, e.lng!))} hitSlop={8}>
+                  <Icon name="pin" size={16} />
+                </Pressable>
+              ) : null;
+            })()}
           </View>
         );
       })}

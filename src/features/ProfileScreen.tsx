@@ -9,7 +9,7 @@ import { Button } from '@/ui/Button';
 import { router } from 'expo-router';
 import { Logo } from '@/ui/Logo';
 
-export function ProfileScreen() {
+export function ProfileScreen({ children }: { children?: React.ReactNode }) {
   const { profile, signOut } = useSession();
   if (!profile) return null;
   return (
@@ -26,6 +26,7 @@ export function ProfileScreen() {
           </View>
         </View>
       </Card>
+      {children}
       <Button title="Change password" icon="lock" kind="secondary" onPress={() => router.push('/change-password')} />
       <Button title="Sign out" icon="logout" kind="danger" onPress={signOut} />
       <View style={{ alignItems: 'center', gap: 8, marginTop: 24 }}>

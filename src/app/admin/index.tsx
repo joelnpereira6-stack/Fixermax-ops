@@ -1,7 +1,7 @@
 import { RefreshControl, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { teamToday } from '@/api/attendance';
+import { teamDaySummary, teamToday } from '@/api/attendance';
 import { listJobs } from '@/api/jobs';
 import { listLeads } from '@/api/leads';
 import { listDocuments } from '@/api/documents';
@@ -26,6 +26,7 @@ export default function Dashboard() {
   const seeLeads = can(me, 'view', 'leads');
   const seeBills = can(me, 'view', 'bills');
   const team = useQuery({ queryKey: ['team'], queryFn: teamToday, enabled: seeTeam });
+  const teamDay = useQuery({ queryKey: ['team', 'day', istDate()], queryFn: () => teamDaySummary(istDate()), enabled: seeTeam });
   const jobs = useQuery({ queryKey: ['jobs', 'open'], queryFn: () => listJobs({ statuses: ['assigned', 'accepted', 'reached_site', 'completed'] }), enabled: seeJobs || seeTeam });
   const leads = useQuery({ queryKey: ['leads', 'all'], queryFn: () => listLeads({ statuses: ['new', 'follow_up'] }), enabled: seeLeads });
   const bills = useQuery({ queryKey: ['docs', 'invoice', 'all', ''], queryFn: () => listDocuments({ kind: 'invoice' }), enabled: seeBills });
@@ -62,7 +63,7 @@ export default function Dashboard() {
             <T v="heading">Team today</T>
             <Button title="View all" kind="ghost" size="md" onPress={() => router.push('/admin/team')} />
           </View>
-          {team.isLoading ? <Skeleton h={160} /> : techs.length ? <TeamList team={team.data ?? []} jobs={js} /> : <Empty icon="users" title="No technicians yet" text="Tap Add user to create a technician login." />}
+          {team.isLoading ? <Skeleton h={160} /> : techs.length ? <TeamList team={team.data ?? []} jobs={js} day={teamDay.data} /> : <Empty icon="users" title="No technicians yet" text="Tap Add user to create a technician login." />}
         </Card>
       ) : null}
       {!seeTeam && !seeJobs && !seeLeads && !seeBills ? <Empty icon="lock" title="Nothing switched on yet" text="Ask the main admin to give you access to a section." /> : null}
