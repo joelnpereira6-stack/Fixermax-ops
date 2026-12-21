@@ -19,3 +19,4 @@ export const leadCalls = (leadId: string) =>
   many(supabase.from('lead_calls').select('*').eq('lead_id', leadId).order('at', { ascending: false }).returns<LeadCall[]>());
 export const convertLead = (leadId: string, technicianId: string | null, scheduledAt: string | null) =>
   one(supabase.rpc('convert_lead', { p_lead: leadId, p_technician: technicianId, p_scheduled: scheduledAt }).single<Job>());
+export const getLead = (id: string) => one(supabase.from('leads').select('*').eq('id', id).single<Lead>());
