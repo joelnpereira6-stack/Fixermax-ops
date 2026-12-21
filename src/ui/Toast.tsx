@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius } from '@/theme/tokens';
@@ -13,6 +13,7 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
   const y = useRef(new Animated.Value(-120)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const show = useCallback((text: string, tone: Tone = 'info') => {
     setMsg({ text, tone });
     if (timer.current) clearTimeout(timer.current);
