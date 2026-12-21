@@ -19,7 +19,7 @@ async function setup() {
 test('technician sees only their own jobs', async () => {
   const s = await setup();
   await as(s.db, s.tech1);
-  const r = await rows(s.db, 'select id from jobs');
+  const r = await rows(s.db, 'select id from tech_jobs');
   assert.deepEqual(r.map((x) => x.id), [s.job1]);
 });
 
@@ -133,7 +133,7 @@ test('a disabled user sees nothing', async () => {
   const gone = await addUser(s.db, { role: 'technician', active: false });
   await addJob(s.db, { tech: gone });
   await as(s.db, gone);
-  assert.equal((await rows(s.db, 'select id from jobs')).length, 0);
+  assert.equal((await rows(s.db, 'select id from tech_jobs')).length, 0);
   assert.equal((await rows(s.db, 'select id from profiles')).length, 0);
   await assert.rejects(s.db.query(`select check_in(8.5, 76.9, null)`));
 });

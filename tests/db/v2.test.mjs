@@ -1,0 +1,275 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDb, as, asSuper, addUser, addJob, rows } from './harness.mjs';
+
+async function setup() {
+  const db = await freshDb();
+  const admin = await addUser(db, { role: 'main_admin', username: 'fixermax.admin' });
+  const mgrExp = await addUser(db, { role: 'manager', sections: ['expenses', 'team'] });
+  const mgrNone = await addUser(db, { role: 'manager', sections: ['jobs'] });
+  const tech1 = await addUser(db, { role: 'technician' });
+  const tech2 = await addUser(db, { role: 'technician' });
+  const tele1 = await addUser(db, { role: 'telecaller' });
+  return { db, admin, mgrExp, mgrNone, tech1, tech2, tele1 };
+}
+const addExpense = (db, f) => db.query(
+  `insert into expenses(user_id, category, amount_paise, paid_by, note, company) values ($1,$2,$3,$4,$5,$6) returning *`,
+  [f.user ?? null, f.category ?? 'petrol', f.amount ?? 25000, f.paidBy ?? 'cash', f.note ?? null, f.company ?? false]);
+
+// ---------- expenses ----------
+test('technician records own expenses and sees only their own', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await addExpense(s.db, { user: s.tech1, category: 'petrol', amount: 30000 });
+  await addExpense(s.db, { user: s.tech1, category: 'purchase', amount: 120000 });
+  await as(s.db, s.tech2);
+  await addExpense(s.db, { user: s.tech2, category: 'other', amount: 5000 });
+  assert.equal((await rows(s.db, 'select id from expenses')).length, 1);
+  await as(s.db, s.tech1);
+  assert.equal((await rows(s.db, 'select id from expenses')).length, 2);
+});
+
+test('technician cannot record an expense for someone else or as a company purchase', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await assert.rejects(addExpense(s.db, { user: s.tech2 }));
+  await assert.rejects(addExpense(s.db, { user: null, company: true }));
+});
+
+test('amount must be more than zero and the type must be known', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await assert.rejects(addExpense(s.db, { user: s.tech1, amount: 0 }));
+  await assert.rejects(addExpense(s.db, { user: s.tech1, category: 'food-party' }));
+});
+
+test('manager with Expenses access sees everyone and can add company purchases; without it sees none', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await addExpense(s.db, { user: s.tech1 });
+  await as(s.db, s.mgrExp);
+  await addExpense(s.db, { user: null, company: true, category: 'purchase', amount: 900000, note: 'Copper pipe stock' });
+  assert.equal((await rows(s.db, 'select id from expenses')).length, 2);
+  await as(s.db, s.mgrNone);
+  assert.equal((await rows(s.db, 'select id from expenses')).length, 0);
+  await assert.rejects(addExpense(s.db, { user: null, company: true }));
+});
+
+test('only the main admin deletes expenses, and changes are logged', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  const e = (await addExpense(s.db, { user: s.tech1 })).rows[0];
+  assert.equal((await s.db.query('delete from expenses where id=$1', [e.id])).affectedRows, 0);
+  await as(s.db, s.mgrExp);
+  assert.equal((await s.db.query('delete from expenses where id=$1', [e.id])).affectedRows, 0);
+  await as(s.db, s.admin);
+  assert.equal((await s.db.query('delete from expenses where id=$1', [e.id])).affectedRows, 1);
+  const log = await rows(s.db, `select action from activity_log where table_name='expenses' order by id`);
+  assert.deepEqual(log.map((l) => l.action), ['insert', 'delete']);
+});
+
+test('a bill photo can be attached to an expense', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  const e = (await addExpense(s.db, { user: s.tech1 })).rows[0];
+  await s.db.query(`insert into photos(owner_table, owner_id, step, path) values ('expenses',$1,'bill','expenses/x.jpg')`, [e.id]);
+  assert.equal((await rows(s.db, `select id from photos where owner_table='expenses'`)).length, 1);
+});
+
+// ---------- check-out with cash in hand ----------
+test('check-out needs the cash in hand and stores it', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await s.db.query('select check_in(8.5, 76.9, null)');
+  await assert.rejects(s.db.query('select check_out(8.5, 76.9, null)'));
+  await assert.rejects(s.db.query('select check_out(8.5, 76.9, -10)'));
+  await s.db.query('select check_out(8.5, 76.9, 154000)');
+  const a = await rows(s.db, 'select cash_in_hand_paise, check_out_at from attendance');
+  assert.equal(a[0].cash_in_hand_paise, 154000);
+  assert.ok(a[0].check_out_at);
+});
+
+// ---------- route points ----------
+test('route points are saved only between check-in and check-out', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  const before = await rows(s.db, `select add_points('[{"lat":8.5,"lng":76.9,"at":"2026-01-01T00:00:00Z"}]'::jsonb) as n`);
+  assert.equal(before[0].n, 0);
+  await s.db.query('select check_in(8.5, 76.9, null)');
+  const now = new Date().toISOString();
+  const r = await rows(s.db, `select add_points($1::jsonb) as n`, [JSON.stringify([{ lat: 8.51, lng: 76.91, at: now, accuracy: 12 }, { lat: 8.52, lng: 76.92, at: now }])]);
+  assert.equal(r[0].n, 2);
+  await s.db.query('select check_out(8.5, 76.9, 0)');
+  const after = await rows(s.db, `select add_points($1::jsonb) as n`, [JSON.stringify([{ lat: 8.6, lng: 77, at: new Date(Date.now() + 60000).toISOString() }])]);
+  assert.equal(after[0].n, 0);
+});
+
+test('bad points (impossible coordinates) are ignored', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await s.db.query('select check_in(8.5, 76.9, null)');
+  const r = await rows(s.db, `select add_points($1::jsonb) as n`, [JSON.stringify([{ lat: 200, lng: 76.9, at: new Date().toISOString() }])]);
+  assert.equal(r[0].n, 0);
+});
+
+test('route is visible to its technician and Team access, not to other technicians', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await s.db.query('select check_in(8.5, 76.9, null)');
+  await s.db.query(`select add_points($1::jsonb)`, [JSON.stringify([{ lat: 8.51, lng: 76.91, at: new Date().toISOString() }])]);
+  assert.equal((await rows(s.db, 'select id from location_points')).length, 1);
+  await as(s.db, s.tech2);
+  assert.equal((await rows(s.db, 'select id from location_points')).length, 0);
+  await as(s.db, s.mgrExp);
+  assert.equal((await rows(s.db, 'select id from location_points')).length, 1);
+  await as(s.db, s.mgrNone);
+  assert.equal((await rows(s.db, 'select id from location_points')).length, 0);
+});
+
+test('nobody can insert route points directly, bypassing the check-in rule', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await assert.rejects(s.db.query(`insert into location_points(user_id, at, lat, lng) values ($1, now(), 8.5, 76.9)`, [s.tech1]));
+});
+
+// ---------- customers ----------
+const addLead = async (db, f) => { await asSuper(db); return (await db.query(`insert into leads(name, phone, telecaller_id) values ($1,$2,$3) returning id, customer_id`, [f.name ?? 'Omega', f.phone ?? '9847012345', f.tele ?? null])).rows[0]; };
+
+test('every lead gets a customer profile, matched by phone number', async () => {
+  const s = await setup();
+  const a = await addLead(s.db, { phone: '+91 98470 12345' });
+  const b = await addLead(s.db, { phone: '9847012345', name: 'Omega Office' });
+  assert.ok(a.customer_id);
+  assert.equal(a.customer_id, b.customer_id);
+  assert.equal((await rows(s.db, 'select id, phone from customers')).length, 1);
+  assert.equal((await rows(s.db, 'select phone from customers'))[0].phone, '9847012345');
+});
+
+test('telecaller fills customer details on their own lead; details carry to the job', async () => {
+  const s = await setup();
+  const l = await addLead(s.db, { tele: s.tele1 });
+  await as(s.db, s.tele1);
+  await s.db.query(`select update_customer($1, $2::jsonb)`, [l.customer_id, JSON.stringify({
+    email: 'omega@example.com', address: 'TC 12/345, Kazhakuttam', area: 'Kazhakuttam', map_url: 'https://maps.app.goo.gl/abc',
+    first_service_on: '2025-04-10', first_service_amount_paise: 250000, ac_units: '2 x 1.5T split (LG)', notes: 'Call after 5pm' })]);
+  await as(s.db, s.admin);
+  const c = (await rows(s.db, 'select * from customers'))[0];
+  assert.equal(c.email, 'omega@example.com');
+  assert.equal(c.first_service_amount_paise, 250000);
+  await s.db.query(`select convert_lead($1, $2, null)`, [l.id, s.tech1]);
+  const job = (await rows(s.db, 'select address, map_url, customer_id from jobs'))[0];
+  assert.equal(job.address, 'TC 12/345, Kazhakuttam');
+  assert.equal(job.map_url, 'https://maps.app.goo.gl/abc');
+  assert.equal(job.customer_id, l.customer_id);
+});
+
+test('unknown fields are ignored and a telecaller cannot edit a customer that is not theirs', async () => {
+  const s = await setup();
+  const mine = await addLead(s.db, { tele: s.tele1 });
+  const other = await addLead(s.db, { phone: '9000000000' });
+  await as(s.db, s.tele1);
+  await s.db.query(`select update_customer($1, '{"phone":"1111111111","email":"a@b.c"}'::jsonb)`, [mine.customer_id]);
+  await as(s.db, s.admin);
+  assert.equal((await rows(s.db, 'select phone from customers where id=$1', [mine.customer_id]))[0].phone, '9847012345');
+  await as(s.db, s.tele1);
+  await assert.rejects(s.db.query(`select update_customer($1, '{"email":"x@y.z"}'::jsonb)`, [other.customer_id]));
+});
+
+test('a job created by admin links to the existing customer by phone', async () => {
+  const s = await setup();
+  const l = await addLead(s.db, {});
+  await as(s.db, s.admin);
+  await s.db.query(`insert into jobs(customer_name, customer_phone, technician_id) values ('Omega', '98470 12345', $1)`, [s.tech1]);
+  assert.equal((await rows(s.db, 'select customer_id from jobs'))[0].customer_id, l.customer_id);
+});
+
+test('customer report lists services with work, location and photos, plus bills and calls', async () => {
+  const s = await setup();
+  const l = await addLead(s.db, { tele: s.tele1 });
+  await as(s.db, s.tele1);
+  await s.db.query(`select record_call($1, 'converted', 'Wants service', null)`, [l.id]);
+  await as(s.db, s.admin);
+  const job = (await rows(s.db, `select (convert_lead($1, $2, null)).id as id`, [l.id, s.tech1]))[0].id;
+  await as(s.db, s.tech1);
+  await s.db.query(`select set_job_status($1,'accepted',8.5,76.9,null)`, [job]);
+  await s.db.query(`select set_job_status($1,'reached_site',8.51,76.91,null)`, [job]);
+  await s.db.query(`insert into photos(owner_table, owner_id, step, path) values ('jobs',$1,'reached_site','jobs/a.jpg')`, [job]);
+  await s.db.query(`select set_job_status($1,'completed',8.51,76.91,null,'["Gas top-up"]'::jsonb,'Cleaned filters',null)`, [job]);
+  await s.db.query(`insert into documents(kind, job_id, customer_name, lines) values ('invoice',$1,'Omega','[{"name":"Service","qty":1,"ratePaise":150000}]')`, [job]);
+  await as(s.db, s.tele1);
+  const r = (await rows(s.db, `select customer_report($1) as r`, [l.customer_id]))[0].r;
+  assert.equal(r.customer.phone, '9847012345');
+  assert.equal(r.jobs.length, 1);
+  assert.deepEqual(r.jobs[0].work_done, ['Gas top-up']);
+  assert.equal(r.jobs[0].reached.lat, 8.51);
+  assert.equal(r.jobs[0].photos.length, 1);
+  assert.equal(r.bills[0].total_paise, 150000);
+  assert.equal(r.total_billed_paise, 150000);
+  assert.equal(r.calls.length, 1);
+});
+
+test('technicians cannot open customer profiles', async () => {
+  const s = await setup();
+  const l = await addLead(s.db, {});
+  await as(s.db, s.tech1);
+  assert.equal((await rows(s.db, 'select id from customers')).length, 0);
+  await assert.rejects(s.db.query(`select customer_report($1)`, [l.customer_id]));
+});
+
+// ---------- technician sees customer contact for 24 hours only ----------
+test('technician sees the customer phone while working and for 24 hours after completing', async () => {
+  const s = await setup();
+  const job = await addJob(s.db, { tech: s.tech1 });
+  await as(s.db, s.tech1);
+  assert.equal((await rows(s.db, 'select customer_phone from tech_jobs'))[0].customer_phone, '9847012345');
+  for (const st of ['accepted', 'reached_site', 'completed']) await s.db.query(`select set_job_status($1,$2,8.5,76.9,null)`, [job, st]);
+  assert.equal((await rows(s.db, 'select customer_phone from tech_jobs'))[0].customer_phone, '9847012345');
+  await asSuper(s.db);
+  await s.db.query(`update jobs set closed_at = now() - interval '25 hours' where id=$1`, [job]);
+  await as(s.db, s.tech1);
+  const r = (await rows(s.db, 'select customer_name, customer_phone, address, status from tech_jobs'))[0];
+  assert.equal(r.customer_phone, null);
+  assert.equal(r.customer_name, 'Omega');
+  assert.equal(r.status, 'completed');
+});
+
+test('technician cannot read the jobs table directly (where the phone is kept)', async () => {
+  const s = await setup();
+  await addJob(s.db, { tech: s.tech1 });
+  await as(s.db, s.tech1);
+  assert.equal((await rows(s.db, 'select id from jobs')).length, 0);
+  assert.equal((await rows(s.db, 'select id from tech_jobs')).length, 1);
+});
+
+test('technician bills disappear from their list after 24 hours; admin still sees them', async () => {
+  const s = await setup();
+  const job = await addJob(s.db, { tech: s.tech1, status: 'completed' });
+  await as(s.db, s.tech1);
+  await s.db.query(`insert into documents(kind, job_id, customer_name, customer_phone, lines) values ('invoice',$1,'Omega','9847012345','[]')`, [job]);
+  assert.equal((await rows(s.db, 'select id from documents')).length, 1);
+  await asSuper(s.db);
+  await s.db.query(`update documents set created_at = now() - interval '25 hours'`);
+  await as(s.db, s.tech1);
+  assert.equal((await rows(s.db, 'select id from documents')).length, 0);
+  await as(s.db, s.admin);
+  assert.equal((await rows(s.db, 'select id from documents')).length, 1);
+});
+
+test('technician still sees their job steps (history) after the job is closed', async () => {
+  const s = await setup();
+  const job = await addJob(s.db, { tech: s.tech1 });
+  await as(s.db, s.tech1);
+  await s.db.query(`select set_job_status($1,'accepted',8.5,76.9,null)`, [job]);
+  assert.equal((await rows(s.db, 'select id from job_events')).length, 1);
+});
+
+// ---------- app versions ----------
+test('signed-in users can read the latest app version; nobody signed in can add one', async () => {
+  const s = await setup();
+  await asSuper(s.db);
+  await s.db.query(`insert into app_versions(version_code, version_name, apk_url) values (2, '1.0.2', 'https://x/app.apk')`);
+  await as(s.db, s.tech1);
+  const v = await rows(s.db, 'select version_code from app_versions order by version_code desc limit 1');
+  assert.equal(v[0].version_code, 2);
+  await assert.rejects(s.db.query(`insert into app_versions(version_code, version_name, apk_url) values (3, 'x', 'y')`));
+});
