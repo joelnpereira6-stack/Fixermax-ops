@@ -53,7 +53,8 @@
     "preset": "jest-expo",
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "/.superpowers/"
+      "/.superpowers/",
+      "<rootDir>/tests/db/"
     ],
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/src/$1"
