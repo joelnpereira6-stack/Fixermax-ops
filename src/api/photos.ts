@@ -1,0 +1,45 @@
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { supabase } from './supabase';
+import { one, run } from './call';
+import { AppError } from './errors';
+import { compressPlan, JPEG_QUALITY, photoPath } from './photoPlan';
+import type { Photo } from './types';
+
+export type PickedPhoto = { uri: string; width: number; height: number };
+const BUCKET = 'photos';
+
+function newId(): string {
+  // RFC4122 v4 without depending on crypto.randomUUID (not on every Android WebView/Hermes build)
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+export { newId };
+
+/** Shrinks to 1600px / JPEG 0.6 (≈200–300 KB), uploads, and links the photo to its record. */
+export async function uploadPhoto(p: PickedPhoto, owner: { table: 'attendance' | 'jobs' | 'leads' | 'documents'; id: string; step?: string }): Promise<Photo> {
+  const ctx = ImageManipulator.manipulate(p.uri);
+  const plan = compressPlan(p);
+  if (plan) ctx.resize({ width: 'width' in plan ? plan.width : null, height: 'height' in plan ? plan.height : null });
+  const rendered = await ctx.renderAsync();
+  const out = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY });
+  const path = photoPath(new Date(), newId());
+  let body: ArrayBuffer;
+  try {
+    body = await (await fetch(out.uri)).arrayBuffer();
+  } catch {
+    throw new AppError('unknown', 'Could not read the photo. Please take it again.');
+  }
+  await run(supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: false }));
+  return one(supabase.from('photos').insert({ owner_table: owner.table, owner_id: owner.id, step: owner.step ?? null, path }).select('*').single<Photo>());
+}
+
+export const listPhotos = (table: string, id: string) =>
+  run(supabase.from('photos').select('*').eq('owner_table', table).eq('owner_id', id).order('at').returns<Photo[]>());
+
+export async function photoUrls(paths: string[]): Promise<Record<string, string>> {
+  if (!paths.length) return {};
+  const data = await run(supabase.storage.from(BUCKET).createSignedUrls(paths, 3600));
+  return Object.fromEntries((data ?? []).filter((d) => d.signedUrl).map((d) => [d.path as string, d.signedUrl as string]));
+}
