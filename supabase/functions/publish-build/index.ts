@@ -1,5 +1,5 @@
 // Supabase Edge Function: lets the GitHub build publish a new APK for the in-app update popup.
-// Protected by a shared secret (PUBLISH_TOKEN) known only to this function and the GitHub repo.
+// Protected by a shared key (app_secrets.publish_token) known only to the server and the GitHub repo.
 //   POST {op:'start', version_code}            -> {path, signed_url}   (upload the APK to signed_url with PUT)
 //   POST {op:'finish', version_code, version_name, size_bytes, notes} -> records the version, keeps the last 3 APKs
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -17,13 +17,15 @@ function same(a: string, b: string) {
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply(405, { error: 'Use POST' });
-  const secret = Deno.env.get('PUBLISH_TOKEN') ?? '';
-  if (!secret || !same(req.headers.get('x-publish-token') ?? '', secret)) return reply(401, { error: 'Not allowed' });
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  // The key lives in the locked app_secrets table (or a PUBLISH_TOKEN function secret, if set).
+  const { data: row } = await admin.from('app_secrets').select('value').eq('name', 'publish_token').maybeSingle();
+  const secret = Deno.env.get('PUBLISH_TOKEN') || row?.value || '';
+  if (secret.length < 24 || !same(req.headers.get('x-publish-token') ?? '', secret)) return reply(401, { error: 'Not allowed' });
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return reply(400, { error: 'Bad request' }); }
   const code = Number(b.version_code);
   if (!Number.isInteger(code) || code < 1 || code > 2_000_000_000) return reply(400, { error: 'version_code must be a positive whole number' });
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
   if (b.op === 'start') {
     const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(pathFor(code), { upsert: true });
