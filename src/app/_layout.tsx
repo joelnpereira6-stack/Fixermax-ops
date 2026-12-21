@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { colors } from '@/theme/tokens';
 import { ToastHost } from '@/ui/Toast';
 import { Splash } from '@/ui/Splash';
 import { SessionProvider, useSession } from '@/session/SessionProvider';
+import '@/features/tracking/tracker';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 const queryClient = new QueryClient({
@@ -27,7 +28,6 @@ function Gate() {
 
 export default function RootLayout() {
   const fonts = useAppFonts();
-  useEffect(() => { if (fonts) SplashScreen.hideAsync().catch(() => undefined); }, [fonts]);
   if (!fonts) return null; // native splash stays up until fonts are ready
   return (
     <SafeAreaProvider>

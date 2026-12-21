@@ -3,7 +3,7 @@ import type { DraftPhoto } from '@/ui/PhotoPicker';
 
 /** Uploads photos not yet uploaded; marks each as uploaded as it goes, so a retry never sends one twice. */
 export async function uploadPending(
-  photos: DraftPhoto[], owner: { table: 'jobs' | 'attendance' | 'leads' | 'documents'; id: string; step?: string },
+  photos: DraftPhoto[], owner: { table: 'jobs' | 'attendance' | 'leads' | 'documents' | 'expenses' | 'customers'; id: string; step?: string },
   onProgress: (p: DraftPhoto[]) => void,
 ): Promise<DraftPhoto[]> {
   let list = [...photos];

@@ -30,3 +30,26 @@ export async function teamToday(): Promise<TeamRow[]> {
   const byUser = new Map((att as Attendance[]).map((a) => [a.user_id, a]));
   return (people as Profile[]).map((p) => ({ ...p, attendance: byUser.get(p.id) ?? null }));
 }
+
+export type DaySummary = {
+  user_id: string; day: string; collection_paise: number; bills: number; jobs_done: number; expenses_paise: number;
+  cash_in_hand_paise: number | null; check_in_at: string | null; check_out_at: string | null;
+};
+export type TeamDayRow = DaySummary & { full_name: string; username: string };
+export type MonthDay = DaySummary & { worked: boolean; advance_paise: number };
+export type MonthSummary = {
+  month: string; days: MonthDay[];
+  advances: { id: string; day: string; amount_paise: number; paid_by: string; note: string | null; given_by: string | null }[];
+  totals: { worked_days: number; days_so_far: number; collection_paise: number; expenses_paise: number; jobs_done: number; advances_paise: number };
+};
+
+export const daySummary = (userId: string, day: string) =>
+  run(supabase.rpc('tech_day_summary', { p_user: userId, p_day: day })) as Promise<DaySummary>;
+export const teamDaySummary = (day: string) =>
+  run(supabase.rpc('team_day_summary', { p_day: day })) as Promise<TeamDayRow[]>;
+export const monthSummary = (userId: string, anyDayInMonth: string) =>
+  run(supabase.rpc('tech_month_summary', { p_user: userId, p_month: anyDayInMonth })) as Promise<MonthSummary>;
+
+export const addAdvance = (a: { user_id: string; amount_paise: number; paid_by: string; note: string | null; day: string }) =>
+  run(supabase.from('advances').insert(a));
+export const deleteAdvance = (id: string) => run(supabase.from('advances').delete().eq('id', id));

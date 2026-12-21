@@ -21,15 +21,17 @@ import { WORK_TYPES } from '@/features/jobs/workTypes';
 import { useDraft } from '@/features/tech/useDraft';
 import { uploadPending } from '@/features/tech/uploadPending';
 
-type Draft = { work: string[]; notes: string; parts: string; photos: DraftPhoto[] };
-const EMPTY: Draft = { work: [], notes: '', parts: '', photos: [] };
+type Extra = { item: string; detail: string };
+type Draft = { work: string[]; notes: string; parts: string; photos: DraftPhoto[]; extra?: Extra[] };
+const EMPTY: Draft = { work: [], notes: '', parts: '', photos: [], extra: [] };
+const EXTRA_ITEMS = ['Fridge', 'Washing machine', 'Another AC', 'Water purifier', 'Microwave', 'Other'];
 
 export default function CompleteJob() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { onError } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const { job, photos } = useJob(id);
+  const { job, photos } = useJob(id, { mine: true });
   const [d, setD, clear] = useDraft<Draft>(`complete:${id}`, EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,13 +43,14 @@ export default function CompleteJob() {
 
   const submit = async () => {
     setError(null);
-    if (!d.work.length && !d.notes.trim()) { setError('Pick what you did or write a note'); return; }
+    const extra = (d.extra ?? []).filter((e) => e.item);
+    if (!d.work.length && !d.notes.trim() && !extra.length) { setError('Pick what you did or write a note'); return; }
     if (missingPhotos('complete', j.photos_required_complete, saved.length + d.photos.length)) { setError('Add at least one photo of the finished work'); return; }
     setBusy(true);
     try {
       const fix = await getFix();
       await uploadPending(d.photos, { table: 'jobs', id, step: 'complete' }, (p) => setD((x) => ({ ...x, photos: p })));
-      await setJobStatus(id, 'completed', { lat: fix.lat, lng: fix.lng, workDone: d.work, workNotes: d.notes.trim() || undefined, parts: d.parts.trim() || undefined });
+      await setJobStatus(id, 'completed', { lat: fix.lat, lng: fix.lng, workDone: [...d.work, ...extra.map((e) => `Additional: ${e.item}${e.detail.trim() ? ` – ${e.detail.trim()}` : ''}`)], workNotes: d.notes.trim() || undefined, parts: d.parts.trim() || undefined });
       clear();
       await Promise.all([qc.invalidateQueries({ queryKey: ['job', id] }), qc.invalidateQueries({ queryKey: ['jobs'] })]);
       toast('Work submitted', 'ok');
@@ -74,6 +77,34 @@ export default function CompleteJob() {
             </Pressable>
           );
         })}
+      </View>
+      <View style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.bg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon name="wrench" size={18} />
+          <T v="bodyBold" style={{ flex: 1 }}>Additional work</T>
+          <T v="small">Optional</T>
+        </View>
+        <T v="small">Did the customer ask for anything extra, like a fridge repair? Add it here and add its charge to the bill.</T>
+        {(d.extra ?? []).map((e, i) => (
+          <View key={i} style={{ gap: 8, padding: 12, borderRadius: 14, backgroundColor: colors.white }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {EXTRA_ITEMS.map((it) => {
+                const on = e.item === it;
+                return (
+                  <Pressable key={it} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                    onPress={() => setD((x) => ({ ...x, extra: (x.extra ?? []).map((y, k) => (k === i ? { ...y, item: it } : y)) }))}
+                    style={{ height: 34, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? colors.yellow : colors.bg }}>
+                    <T style={{ fontFamily: fonts.bodyMedium, fontSize: 13 }}>{it}</T>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Field label="What was done" value={e.detail} placeholder="e.g. Fridge gas charging, thermostat replaced"
+              onChangeText={(t) => setD((x) => ({ ...x, extra: (x.extra ?? []).map((y, k) => (k === i ? { ...y, detail: t } : y)) }))} />
+            <Button title="Remove" kind="ghost" size="md" icon="x" onPress={() => setD((x) => ({ ...x, extra: (x.extra ?? []).filter((_, k) => k !== i) }))} />
+          </View>
+        ))}
+        <Button title="Add additional work" kind="secondary" size="md" icon="plus" onPress={() => setD((x) => ({ ...x, extra: [...(x.extra ?? []), { item: '', detail: '' }] }))} />
       </View>
       <Field label="Notes" multiline value={d.notes} onChangeText={(t) => setD((x) => ({ ...x, notes: t }))} placeholder="e.g. 4 m copper pipe (5/8 + 3/8), 1 core cut" />
       <Field label="Parts used" value={d.parts} onChangeText={(t) => setD((x) => ({ ...x, parts: t }))} placeholder="e.g. Capacitor 45 µF" />

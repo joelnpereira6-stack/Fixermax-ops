@@ -12,7 +12,7 @@ const BUCKET = 'photos';
 export { newId } from '@/lib/id';
 
 /** Shrinks to 1600px / JPEG 0.6 (≈200–300 KB), uploads, and links the photo to its record. */
-export async function uploadPhoto(p: PickedPhoto, owner: { table: 'attendance' | 'jobs' | 'leads' | 'documents'; id: string; step?: string }): Promise<Photo> {
+export async function uploadPhoto(p: PickedPhoto, owner: { table: 'attendance' | 'jobs' | 'leads' | 'documents' | 'expenses' | 'customers'; id: string; step?: string }): Promise<Photo> {
   const ctx = ImageManipulator.manipulate(p.uri);
   const plan = compressPlan(p);
   if (plan) ctx.resize({ width: 'width' in plan ? plan.width : null, height: 'height' in plan ? plan.height : null });

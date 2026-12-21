@@ -21,7 +21,12 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
         "CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -39,13 +44,21 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-logo.png",
-          "imageWidth": 260,
+          "image": "./assets/splash-blank.png",
+          "imageWidth": 8,
           "backgroundColor": "#141414",
           "resizeMode": "contain"
         }
       ],
-      "expo-location",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Fixermax records your location when you check in, reach a site and finish work.",
+          "locationAlwaysAndWhenInUsePermission": "Fixermax records your route between check-in and check-out.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
       "expo-image-picker"
     ],
     "scheme": "fixermax",

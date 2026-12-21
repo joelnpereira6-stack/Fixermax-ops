@@ -19,6 +19,7 @@ import { Icon } from '@/ui/Icon';
 import { ErrorBox, Notice, Skeleton } from '@/ui/States';
 import { PhotoPicker } from '@/ui/PhotoPicker';
 import { useToast } from '@/ui/Toast';
+import { waLink } from '@/lib/whatsapp';
 import { Stepper } from '@/features/jobs/Stepper';
 import { useJob } from '@/features/jobs/useJob';
 import { useDraft } from '@/features/tech/useDraft';
@@ -32,7 +33,7 @@ export default function JobDetail() {
   const { onError } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const { job, events, photos } = useJob(id);
+  const { job, events, photos } = useJob(id, { mine: true });
   const [sitePhotos, setSitePhotos, clearSite] = useDraft<DraftPhoto[]>(`site:${id}`, EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,8 +101,14 @@ export default function JobDetail() {
         ) : null}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button title="Navigate" icon="nav" kind="secondary" size="md" onPress={navigate} style={{ flex: 1 }} />
-          <Button title="Call" icon="phone" kind="secondary" size="md" onPress={() => Linking.openURL(`tel:${j.customer_phone}`)} style={{ flex: 1 }} />
+          {j.customer_phone && !j.contact_hidden ? (
+            <Button title="Call" icon="phone" kind="secondary" size="md" onPress={() => Linking.openURL(`tel:${j.customer_phone}`)} style={{ flex: 1 }} />
+          ) : null}
+          {j.customer_phone && !j.contact_hidden && waLink(j.customer_phone) ? (
+            <Button title="WhatsApp" icon="chat" kind="secondary" size="md" onPress={() => Linking.openURL(waLink(j.customer_phone)!)} style={{ flex: 1 }} />
+          ) : null}
         </View>
+        {j.contact_hidden || !j.customer_phone ? <Notice icon="lock" text="Customer contact is hidden 24 hours after the job is finished." /> : null}
         {j.notes ? <Notice icon="file" tone="info" text={j.notes} /> : null}
       </Card>
       <Card pad={18}>
