@@ -273,3 +273,81 @@ test('signed-in users can read the latest app version; nobody signed in can add 
   assert.equal(v[0].version_code, 2);
   await assert.rejects(s.db.query(`insert into app_versions(version_code, version_name, apk_url) values (3, 'x', 'y')`));
 });
+
+// ---------- daily collection per technician ----------
+test('day summary adds up the technician\'s bills, jobs done, expenses and cash in hand', async () => {
+  const s = await setup();
+  const j1 = await addJob(s.db, { tech: s.tech1, status: 'completed' });
+  const j2 = await addJob(s.db, { tech: s.tech1, status: 'completed', name: 'Anil' });
+  const j3 = await addJob(s.db, { tech: s.tech2, status: 'completed', name: 'Other' });
+  await as(s.db, s.tech1);
+  await s.db.query('select check_in(8.5, 76.9, null)');
+  await s.db.query(`insert into documents(kind, job_id, customer_name, lines) values ('invoice',$1,'Omega','[{"name":"Service","qty":1,"ratePaise":250000}]')`, [j1]);
+  await addExpense(s.db, { user: s.tech1, amount: 20000 });
+  await s.db.query('select check_out(8.5, 76.9, 230000)');
+  await as(s.db, s.admin);
+  // admin bills technician 1's second job; it still counts for technician 1
+  await s.db.query(`insert into documents(kind, job_id, customer_name, lines) values ('invoice',$1,'Anil','[{"name":"Gas","qty":1,"ratePaise":200000}]')`, [j2]);
+  await s.db.query(`insert into documents(kind, job_id, customer_name, lines) values ('invoice',$1,'Other','[{"name":"Gas","qty":1,"ratePaise":999900}]')`, [j3]);
+  await s.db.query(`insert into documents(kind, customer_name, lines) values ('quotation','Q','[{"name":"Quote","qty":1,"ratePaise":500000}]')`);
+  await as(s.db, s.tech1);
+  const me = (await rows(s.db, `select tech_day_summary(auth.uid(), (now() at time zone 'Asia/Kolkata')::date) as r`))[0].r;
+  assert.equal(me.collection_paise, 450000);
+  assert.equal(me.bills, 2);
+  assert.equal(me.expenses_paise, 20000);
+  assert.equal(me.cash_in_hand_paise, 230000);
+});
+
+test('a technician cannot read another technician\'s day; Team access can see everyone', async () => {
+  const s = await setup();
+  await as(s.db, s.tech1);
+  await assert.rejects(s.db.query(`select tech_day_summary($1, current_date)`, [s.tech2]));
+  await as(s.db, s.mgrExp);
+  const all = (await rows(s.db, `select team_day_summary((now() at time zone 'Asia/Kolkata')::date) as r`))[0].r;
+  assert.equal(all.length, 2);
+  assert.ok(all.every((x) => 'collection_paise' in x && 'full_name' in x));
+  await as(s.db, s.mgrNone);
+  await assert.rejects(s.db.query(`select team_day_summary(current_date)`));
+});
+
+// ---------- advances and month report ----------
+test('manager with Team access records an advance; technician sees only their own; only main admin deletes', async () => {
+  const s = await setup();
+  await as(s.db, s.mgrExp);
+  const a = (await s.db.query(`insert into advances(user_id, amount_paise, note) values ($1, 200000, 'Festival') returning id`, [s.tech1])).rows[0];
+  await as(s.db, s.mgrNone);
+  await assert.rejects(s.db.query(`insert into advances(user_id, amount_paise) values ($1, 1000)`, [s.tech1]));
+  assert.equal((await rows(s.db, 'select id from advances')).length, 0);
+  await as(s.db, s.tech1);
+  assert.equal((await rows(s.db, 'select id from advances')).length, 1);
+  await assert.rejects(s.db.query(`insert into advances(user_id, amount_paise) values ($1, 1000)`, [s.tech1]));
+  await as(s.db, s.tech2);
+  assert.equal((await rows(s.db, 'select id from advances')).length, 0);
+  await as(s.db, s.mgrExp);
+  assert.equal((await s.db.query('delete from advances where id=$1', [a.id])).affectedRows, 0);
+  await as(s.db, s.admin);
+  assert.equal((await s.db.query('delete from advances where id=$1', [a.id])).affectedRows, 1);
+});
+
+test('month report marks worked days and totals collection, advances and expenses', async () => {
+  const s = await setup();
+  const job = await addJob(s.db, { tech: s.tech1, status: 'completed' });
+  await as(s.db, s.tech1);
+  await s.db.query('select check_in(8.5, 76.9, null)');
+  await s.db.query(`insert into documents(kind, job_id, customer_name, lines) values ('invoice',$1,'Omega','[{"name":"S","qty":1,"ratePaise":420000}]')`, [job]);
+  await addExpense(s.db, { user: s.tech1, amount: 15000 });
+  await as(s.db, s.admin);
+  await s.db.query(`insert into advances(user_id, amount_paise) values ($1, 100000)`, [s.tech1]);
+  const r = (await rows(s.db, `select tech_month_summary($1, (now() at time zone 'Asia/Kolkata')::date) as r`, [s.tech1]))[0].r;
+  const today = r.days.find((d) => d.worked);
+  assert.ok(today);
+  assert.equal(r.days.filter((d) => d.worked).length, 1);
+  assert.equal(r.totals.worked_days, 1);
+  assert.equal(r.totals.collection_paise, 420000);
+  assert.equal(r.totals.advances_paise, 100000);
+  assert.equal(r.totals.expenses_paise, 15000);
+  assert.equal(today.collection_paise, 420000);
+  assert.equal(r.advances.length, 1);
+  await as(s.db, s.tech2);
+  await assert.rejects(s.db.query(`select tech_month_summary($1, current_date)`, [s.tech1]));
+});

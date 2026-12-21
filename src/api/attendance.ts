@@ -5,8 +5,15 @@ import type { Attendance, Profile } from './types';
 export const checkIn = (lat: number, lng: number, photoPath: string | null = null) =>
   one(supabase.rpc('check_in', { p_lat: lat, p_lng: lng, p_photo: photoPath }).single<Attendance>());
 
-export const checkOut = (lat: number, lng: number) =>
-  one(supabase.rpc('check_out', { p_lat: lat, p_lng: lng }).single<Attendance>());
+/** cashPaise: cash the person is holding at the end of the day (0 if none). */
+export const checkOut = (lat: number, lng: number, cashPaise: number) =>
+  one(supabase.rpc('check_out', { p_lat: lat, p_lng: lng, p_cash: cashPaise }).single<Attendance>());
+
+export const attendanceFor = (userId: string, day: string) =>
+  run(supabase.from('attendance').select('*').eq('user_id', userId).eq('day', day).maybeSingle<Attendance>());
+
+export const attendanceRange = (from: string, to: string) =>
+  many(supabase.from('attendance').select('*').gte('day', from).lte('day', to).order('day').returns<Attendance[]>());
 
 export function todayIST(now = new Date()): string {
   const ist = new Date(now.getTime() + 330 * 60000);

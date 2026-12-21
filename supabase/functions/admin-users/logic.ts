@@ -1,10 +1,10 @@
 // Pure rules for the admin-users function. Self-contained (no app imports) so it deploys as-is.
 export type Role = 'main_admin' | 'manager' | 'technician' | 'telecaller';
-export type Section = 'team' | 'jobs' | 'bills' | 'quotations' | 'leads' | 'reports';
+export type Section = 'team' | 'jobs' | 'bills' | 'quotations' | 'leads' | 'expenses' | 'reports';
 export type Op = 'create' | 'reset_password' | 'set_active' | 'update';
 
 const ROLES: Role[] = ['main_admin', 'manager', 'technician', 'telecaller'];
-const SECTIONS: Section[] = ['team', 'jobs', 'bills', 'quotations', 'leads', 'reports'];
+const SECTIONS: Section[] = ['team', 'jobs', 'bills', 'quotations', 'leads', 'expenses', 'reports'];
 const OPS: Op[] = ['create', 'reset_password', 'set_active', 'update'];
 
 export const toEmail = (u: string) => `${u.trim().toLowerCase()}@users.fixermax.app`;

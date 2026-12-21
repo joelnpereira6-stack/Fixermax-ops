@@ -14,6 +14,16 @@ export function listJobs(f: { technicianId?: string; statuses?: JobStatus[]; fro
   return many(q.returns<Job[]>());
 }
 export const getJob = (id: string) => one(supabase.from('jobs').select('*').eq('id', id).single<Job>());
+
+/** Technician's own jobs. Read from tech_jobs, where the customer's phone is blank 24 hours after the job closes. */
+export function listMyJobs(f: { statuses?: JobStatus[] } = {}) {
+  let q = supabase.from('tech_jobs').select('*').order('scheduled_at', { ascending: true, nullsFirst: false });
+  if (f.statuses?.length) q = q.in('status', f.statuses);
+  return many(q.returns<Job[]>());
+}
+export const getMyJob = (id: string) => one(supabase.from('tech_jobs').select('*').eq('id', id).single<Job>());
+export const jobsForCustomerFields = (from: string, to: string) =>
+  many(supabase.from('jobs').select('*').is('deleted_at', null).gte('created_at', from).lt('created_at', to).order('created_at').returns<Job[]>());
 export const createJob = (input: JobInput) => one(supabase.from('jobs').insert(input).select('*').single<Job>());
 export const updateJob = (id: string, patch: Partial<JobInput>) => one(supabase.from('jobs').update(patch).eq('id', id).select('*').single<Job>());
 export const jobEvents = (jobId: string) =>

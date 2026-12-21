@@ -5,5 +5,6 @@ export const SECTION_HELP: Record<Section, [string, string]> = {
   bills: ['Bills', 'Make and view invoices, edit rates'],
   quotations: ['Quotations', 'Make and view quotes'],
   leads: ['Leads', 'Assign leads, add telecallers'],
+  expenses: ['Expenses', 'See all expenses, add company purchases'],
   reports: ['Reports', 'Daily and monthly totals'],
 };
