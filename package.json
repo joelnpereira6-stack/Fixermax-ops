@@ -45,7 +45,8 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "test:db": "node --test tests/db/*.test.mjs"
   },
   "private": true,
   "jest": {
