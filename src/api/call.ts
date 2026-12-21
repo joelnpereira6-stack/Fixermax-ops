@@ -18,3 +18,8 @@ export async function one<T>(p: PromiseLike<{ data: T | null; error: unknown }>)
   if (data === null || data === undefined) throw toAppError({ code: 'P0001', message: 'Not found. It may have been removed.' });
   return data;
 }
+
+/** For list queries: always an array. */
+export async function many<T>(p: PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  return (await run(p)) ?? [];
+}

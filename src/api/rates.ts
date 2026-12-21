@@ -1,11 +1,11 @@
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import type { RateItem } from './types';
 
 export const listRates = (includeInactive = false) => {
   let q = supabase.from('rate_items').select('*').order('sort');
   if (!includeInactive) q = q.eq('active', true);
-  return run(q.returns<RateItem[]>());
+  return many(q.returns<RateItem[]>());
 };
 export const saveRate = (r: Partial<RateItem> & { name: string; unit: string; rate_paise: number }) =>
   r.id

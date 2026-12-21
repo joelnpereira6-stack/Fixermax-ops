@@ -1,6 +1,6 @@
 import { usernameToEmail } from '@/domain/username';
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import { AppError, toAppError } from './errors';
 import type { Profile } from './types';
 

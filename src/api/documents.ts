@@ -1,6 +1,6 @@
 import type { DocKind, Line } from '@/domain/billing';
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import { AppError } from './errors';
 import type { Doc, PaymentMode, PaymentStatus } from './types';
 
@@ -29,7 +29,7 @@ export function listDocuments(f: { kind?: DocKind; createdBy?: string; jobId?: s
   if (f.createdBy) q = q.eq('created_by', f.createdBy);
   if (f.jobId) q = q.eq('job_id', f.jobId);
   if (f.search) q = q.or(`customer_name.ilike.%${f.search.replace(/[%,]/g, '')}%,number.ilike.%${f.search.replace(/[%,]/g, '')}%`);
-  return run(q.returns<Doc[]>());
+  return many(q.returns<Doc[]>());
 }
 export const getDocument = (id: string) => one(supabase.from('documents').select('*').eq('id', id).single<Doc>());
 export const updatePayment = (id: string, p: { payment_status: PaymentStatus; payment_mode: PaymentMode | null; paid_paise: number }) =>

@@ -1,6 +1,6 @@
 import type { JobStatus } from '@/domain/jobs';
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import type { Job, JobEvent } from './types';
 
 export type JobInput = Pick<Job, 'customer_name' | 'customer_phone' | 'address' | 'map_url' | 'ac_brand' | 'ac_type' | 'ac_tonnage' | 'job_type' | 'scheduled_at' | 'notes' | 'technician_id' | 'photos_required_reached' | 'photos_required_complete'>;
@@ -11,13 +11,13 @@ export function listJobs(f: { technicianId?: string; statuses?: JobStatus[]; fro
   if (f.statuses?.length) q = q.in('status', f.statuses);
   if (f.from) q = q.gte('scheduled_at', f.from);
   if (f.to) q = q.lt('scheduled_at', f.to);
-  return run(q.returns<Job[]>());
+  return many(q.returns<Job[]>());
 }
 export const getJob = (id: string) => one(supabase.from('jobs').select('*').eq('id', id).single<Job>());
 export const createJob = (input: JobInput) => one(supabase.from('jobs').insert(input).select('*').single<Job>());
 export const updateJob = (id: string, patch: Partial<JobInput>) => one(supabase.from('jobs').update(patch).eq('id', id).select('*').single<Job>());
 export const jobEvents = (jobId: string) =>
-  run(supabase.from('job_events').select('*').eq('job_id', jobId).order('at').returns<JobEvent[]>());
+  many(supabase.from('job_events').select('*').eq('job_id', jobId).order('at').returns<JobEvent[]>());
 
 export function setJobStatus(
   jobId: string,

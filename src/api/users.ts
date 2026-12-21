@@ -1,11 +1,11 @@
 import type { Role, Section } from '@/domain/roles';
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import { AppError, toAppError } from './errors';
 import type { Profile } from './types';
 
-export const listUsers = () => run(supabase.from('profiles').select('*').is('deleted_at', null).order('role').order('full_name').returns<Profile[]>());
-export const listStaff = (role: Role) => run(supabase.from('profiles').select('*').eq('role', role).eq('active', true).order('full_name').returns<Profile[]>());
+export const listUsers = () => many(supabase.from('profiles').select('*').is('deleted_at', null).order('role').order('full_name').returns<Profile[]>());
+export const listStaff = (role: Role) => many(supabase.from('profiles').select('*').eq('role', role).eq('active', true).order('full_name').returns<Profile[]>());
 
 type Req =
   | { op: 'create'; username: string; password: string; full_name: string; phone?: string | null; role: Role; sections: Section[] }

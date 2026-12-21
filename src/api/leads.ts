@@ -1,21 +1,21 @@
 import type { LeadOutcome } from '@/domain/leads';
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import type { Job, Lead, LeadCall } from './types';
 
 export function listLeads(f: { telecallerId?: string; statuses?: Lead['status'][] } = {}) {
   let q = supabase.from('leads').select('*').is('deleted_at', null).order('follow_up_on', { ascending: true, nullsFirst: true }).order('created_at');
   if (f.telecallerId) q = q.eq('telecaller_id', f.telecallerId);
   if (f.statuses?.length) q = q.in('status', f.statuses);
-  return run(q.returns<Lead[]>());
+  return many(q.returns<Lead[]>());
 }
 export const addLeads = (rows: { name: string; phone: string; area?: string | null; source?: string | null; notes?: string | null; telecaller_id: string | null }[]) =>
-  run(supabase.from('leads').insert(rows).select('*').returns<Lead[]>());
+  many(supabase.from('leads').insert(rows).select('*').returns<Lead[]>());
 export const assignLead = (id: string, telecallerId: string | null) =>
   one(supabase.from('leads').update({ telecaller_id: telecallerId }).eq('id', id).select('*').single<Lead>());
 export const recordCall = (leadId: string, outcome: LeadOutcome, note: string | null, followUp: string | null) =>
   one(supabase.rpc('record_call', { p_lead: leadId, p_outcome: outcome, p_note: note, p_follow_up: followUp }).single<Lead>());
 export const leadCalls = (leadId: string) =>
-  run(supabase.from('lead_calls').select('*').eq('lead_id', leadId).order('at', { ascending: false }).returns<LeadCall[]>());
+  many(supabase.from('lead_calls').select('*').eq('lead_id', leadId).order('at', { ascending: false }).returns<LeadCall[]>());
 export const convertLead = (leadId: string, technicianId: string | null, scheduledAt: string | null) =>
   one(supabase.rpc('convert_lead', { p_lead: leadId, p_technician: technicianId, p_scheduled: scheduledAt }).single<Job>());

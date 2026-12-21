@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import type { ActivityRow } from './types';
 
 export function listActivity(f: { actorId?: string; since?: string; action?: string; before?: number } = {}) {
@@ -8,5 +8,5 @@ export function listActivity(f: { actorId?: string; since?: string; action?: str
   if (f.since) q = q.gte('at', f.since);
   if (f.action) q = q.eq('action', f.action);
   if (f.before) q = q.lt('id', f.before);
-  return run(q.returns<ActivityRow[]>());
+  return many(q.returns<ActivityRow[]>());
 }

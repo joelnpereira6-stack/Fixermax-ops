@@ -1,6 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import { AppError } from './errors';
 import { compressPlan, JPEG_QUALITY, photoPath } from './photoPlan';
 import type { Photo } from './types';
@@ -36,7 +36,7 @@ export async function uploadPhoto(p: PickedPhoto, owner: { table: 'attendance' |
 }
 
 export const listPhotos = (table: string, id: string) =>
-  run(supabase.from('photos').select('*').eq('owner_table', table).eq('owner_id', id).order('at').returns<Photo[]>());
+  many(supabase.from('photos').select('*').eq('owner_table', table).eq('owner_id', id).order('at').returns<Photo[]>());
 
 export async function photoUrls(paths: string[]): Promise<Record<string, string>> {
   if (!paths.length) return {};

@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { one, run } from './call';
+import { many, one, run } from './call';
 import type { Attendance, Profile } from './types';
 
 export const checkIn = (lat: number, lng: number, photoPath: string | null = null) =>
