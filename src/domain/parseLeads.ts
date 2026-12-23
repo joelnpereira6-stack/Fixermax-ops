@@ -25,9 +25,10 @@ type L = { status: string; follow_up_on: string | null; received_at?: string };
 
 /** new: never called, newest arrival first. today: call-backs due today. Then overdue, upcoming, done. */
 export function groupLeads<T extends L>(list: T[], today: string) {
-  const g = { new: [] as T[], today: [] as T[], overdue: [] as T[], upcoming: [] as T[], done: [] as T[] };
+  const g = { new: [] as T[], today: [] as T[], overdue: [] as T[], upcoming: [] as T[], confirmed: [] as T[], closed: [] as T[] };
   for (const l of list) {
-    if (l.status === 'converted' || l.status === 'closed') g.done.push(l);
+    if (l.status === 'converted') g.confirmed.push(l);
+    else if (l.status === 'closed') g.closed.push(l);
     else if (l.status === 'new' && !l.follow_up_on) g.new.push(l);
     else if (!l.follow_up_on || l.follow_up_on === today) g.today.push(l);
     else if (l.follow_up_on < today) g.overdue.push(l);
@@ -35,4 +36,16 @@ export function groupLeads<T extends L>(list: T[], today: string) {
   }
   g.new.sort((a, b) => (b.received_at ?? '').localeCompare(a.received_at ?? ''));
   return g;
+}
+
+/** Search leads by name, phone (any part of the number) or place. */
+export function searchLeads<T extends { name: string; phone: string; area: string | null; notes?: string | null }>(list: T[], q: string): T[] {
+  const t = q.trim().toLowerCase();
+  if (!t) return list;
+  const digits = t.replace(/\D/g, '');
+  return list.filter((l) =>
+    l.name.toLowerCase().includes(t)
+    || (l.area ?? '').toLowerCase().includes(t)
+    || (digits.length >= 3 && l.phone.includes(digits))
+    || (l.notes ?? '').toLowerCase().includes(t));
 }

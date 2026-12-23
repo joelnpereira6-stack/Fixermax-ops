@@ -63,21 +63,22 @@ test('removing a technician hands back their open jobs; finished jobs keep their
   assert.equal((await rows(s.db, `select technician_id from jobs where id=$1`, [done]))[0].technician_id, s.t1);
 });
 
-test('uploading a number that is already an open lead adds a note, not a second lead', async () => {
+test('uploading the same numbers again skips them and changes nothing on them', async () => {
   const s = await setup();
   await as(s.db, s.admin);
-  const a = (await rows(s.db, `select import_leads('[{"name":"Anil","phone":"98470 11111"},{"name":"Anil","phone":"9847011111"}]'::jsonb, null, 'Sheet A') n`))[0].n;
+  const a = (await rows(s.db, `select import_leads('[{"name":"Anil","phone":"98470 11111","area":"Pattom"},{"name":"Anil","phone":"9847011111"}]'::jsonb, null, 'Sheet A') n`))[0].n;
   assert.equal(a, 1, 'same number twice in one sheet');
-  const b = (await rows(s.db, `select import_leads('[{"name":"Anil K","phone":"+91 9847011111"},{"name":"Bina","phone":"9847022222"}]'::jsonb, null, 'Sheet B') n`))[0].n;
-  assert.equal(b, 1);
-  const l = await rows(s.db, `select notes from leads where phone like '%9847011111'`);
-  assert.equal(l.length, 1);
-  assert.match(l[0].notes, /Uploaded again from Sheet B/);
-  // a closed lead does not block a fresh one
+  const before = (await rows(s.db, `select * from leads where phone='9847011111'`))[0];
+  const b = (await rows(s.db, `select import_leads('[{"name":"Anil K","phone":"+91 9847011111","area":"Ulloor"},{"name":"Bina","phone":"9847022222"}]'::jsonb, null, 'Sheet B') n`))[0].n;
+  assert.equal(b, 1, 'only Bina is new');
+  const after = (await rows(s.db, `select * from leads where phone='9847011111'`));
+  assert.equal(after.length, 1);
+  assert.deepEqual({ ...after[0] }, { ...before }, 'existing lead untouched');
+  // also skipped when the lead was already closed or confirmed
   await asSuper(s.db);
-  await s.db.query(`update leads set status='closed' where phone like '%9847011111'`);
+  await s.db.query(`update leads set status='closed' where phone='9847011111'`);
   await as(s.db, s.admin);
-  assert.equal((await rows(s.db, `select import_leads('[{"phone":"9847011111"}]'::jsonb, null, 'Sheet C') n`))[0].n, 1);
+  assert.equal((await rows(s.db, `select import_leads('[{"phone":"9847011111"}]'::jsonb, null, 'Sheet C') n`))[0].n, 0);
 });
 
 test('admin or a Team manager re-opens a day checked out by mistake; logged; others cannot', async () => {

@@ -368,12 +368,11 @@ test('import adds leads and fills empty customer details without overwriting sav
   assert.equal(n, 1, 'Anil already has an open lead, so only Meera is added');
   const c = (await rows(s.db, `select email, map_url, address, area from customers where phone='9847012345'`))[0];
   assert.equal(c.email, 'kept@example.com');
-  assert.equal(c.map_url, 'https://maps.app.goo.gl/x');
-  assert.equal(c.address, 'TC 1/2');
+  assert.equal(c.map_url, null, 'skipped row changes nothing');
   const leads = await rows(s.db, `select name, source, telecaller_id from leads where source='Instagram' order by name`);
   assert.deepEqual(leads.map((l) => l.name), ['Meera']);
-  const again = (await rows(s.db, `select notes from leads where id=$1`, [existing.id]))[0];
-  assert.match(again.notes, /Uploaded again from Instagram/);
+  const again = (await rows(s.db, `select notes, source from leads where id=$1`, [existing.id]))[0];
+  assert.equal(again.source, null, 'the existing lead is skipped, not changed');
   assert.ok(leads.every((l) => l.telecaller_id === s.tele1));
 });
 
