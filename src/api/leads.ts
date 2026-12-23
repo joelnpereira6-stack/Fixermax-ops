@@ -29,3 +29,7 @@ export const importLeads = (rows: object[], telecallerId: string | null, source:
 export const leadsBetween = (from: string, to: string) =>
   many(supabase.from('leads').select('*').is('deleted_at', null)
     .gte('created_at', `${from}T00:00:00+05:30`).lte('created_at', `${to}T23:59:59.999+05:30`).order('created_at').limit(10000).returns<Lead[]>());
+
+export const markCalled = (leadId: string) => run(supabase.rpc('mark_called', { p_lead: leadId }));
+/** Active technicians (id + name), for booking a job. Works for telecallers too. */
+export const listTechnicians = () => run(supabase.rpc('list_technicians')) as Promise<{ id: string; full_name: string }[]>;

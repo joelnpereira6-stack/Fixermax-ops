@@ -18,11 +18,12 @@ type Props = {
   quick?: { label: string; days: number }[];   // e.g. Tomorrow, Next week
   optional?: boolean;               // shows "Clear"
   testID?: string;
+  today?: string;                   // defaults to today in India
 };
 
 /** Tap to open a month calendar and pick a day. No typing. */
-export function DateField({ label, value, onChange, min, max, quick, optional, testID }: Props) {
-  const today = istDate();
+export function DateField({ label, value, onChange, min, max, quick, optional, testID, today: todayProp }: Props) {
+  const today = todayProp ?? istDate();
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState((value ?? today).slice(0, 7));
   const ok = (d: string) => (!min || d >= min) && (!max || d <= max);

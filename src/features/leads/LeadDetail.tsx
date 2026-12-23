@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { convertLead, getLead, leadCalls } from '@/api/leads';
+import { convertLead, getLead, leadCalls, markCalled } from '@/api/leads';
 import { listStaff } from '@/api/users';
 import { toAppError } from '@/api/errors';
 import { OUTCOME_LABEL } from '@/domain/leads';
@@ -56,7 +56,7 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
   return (
     <Screen back title={l.name}
       footer={<>
-        {open ? <Button title="Call now" icon="phone" onPress={() => { Linking.openURL(`tel:${l.phone}`); setOutcome(true); }} /> : null}
+        {open ? <Button title="Call now" icon="phone" onPress={() => { markCalled(l.id).catch(() => undefined); Linking.openURL(`tel:${l.phone}`); setOutcome(true); }} /> : null}
         {canConvert && l.status === 'converted' && !l.converted_job_id ? <Button title="Create job" icon="brief" kind="dark" onPress={() => setConvert(true)} /> : null}
         {l.converted_job_id && canConvert ? <Button title="Open job" icon="brief" kind="dark" onPress={() => router.push(`/admin/jobs/${l.converted_job_id}`)} /> : null}
       </>}>
@@ -93,7 +93,7 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
           </View>
         ))}
       </Card>
-      <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async () => { setOutcome(false); toast('Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); if (cust.data) setDetails(true); }} />
+      <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async (o) => { setOutcome(false); toast(o.booked ? 'Job booked and sent to the technician' : 'Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); if (cust.data) setDetails(true); }} />
       {cust.data ? <CustomerEditSheet customer={cust.data} visible={details} onClose={() => setDetails(false)} /> : null}
       <Sheet visible={convert} onClose={() => setConvert(false)} title="Create job" footer={<Button title="Create job" onPress={doConvert} loading={busy} />}>
         <T v="muted">Name, phone and area come from the lead. You can add the date and AC details on the job.</T>

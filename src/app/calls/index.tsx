@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { listLeads } from '@/api/leads';
+import { listLeads, markCalled } from '@/api/leads';
 import { toAppError } from '@/api/errors';
 import type { Lead } from '@/api/types';
 import { groupLeads } from '@/domain/parseLeads';
@@ -40,10 +40,10 @@ export default function Calls() {
         <Empty icon="phone" title={tab === 'new' ? 'No new leads' : tab === 'today' ? 'All done for today' : 'Nothing here'} text={tab === 'new' ? 'New leads from Meta ads and the office appear here, newest on top.' : undefined} />
       ) : (
         <View style={{ gap: 10 }}>
-          {list.map((l) => <LeadCard key={l.id} lead={l} onPress={() => router.push(`/calls/lead/${l.id}`)} onCall={l.status === 'converted' || l.status === 'closed' ? undefined : () => setCalling(l)} />)}
+          {list.map((l) => <LeadCard key={l.id} lead={l} onPress={() => router.push(`/calls/lead/${l.id}`)} onCall={l.status === 'converted' || l.status === 'closed' ? undefined : () => { markCalled(l.id).catch(() => undefined); setCalling(l); }} />)}
         </View>
       )}
-      {calling ? <OutcomeSheet lead={calling} visible onClose={() => setCalling(null)} onSaved={async () => { setCalling(null); toast('Call saved', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); }} /> : null}
+      {calling ? <OutcomeSheet lead={calling} visible onClose={() => setCalling(null)} onSaved={async (o) => { setCalling(null); toast(o.booked ? 'Job booked and sent to the technician' : 'Call saved', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); }} /> : null}
     </Screen>
   );
 }
