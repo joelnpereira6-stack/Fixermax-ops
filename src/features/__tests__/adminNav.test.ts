@@ -4,7 +4,7 @@ const labels = (x: { label: string }[]) => x.map((i) => i.label);
 
 test('main admin sees every section including users and activity', () => {
   expect(labels(adminNav({ role: 'main_admin', sections: [] }))).toEqual(
-    ['Dashboard', 'Team', 'Jobs', 'Bills', 'Quotations', 'Leads', 'Customers', 'Expenses', 'Rate list', 'Users', 'Activity log', 'Export']);
+    ['Dashboard', 'Team', 'Jobs', 'Bills', 'Quotations', 'Leads', 'Customers', 'Expenses', 'Rate list', 'Users', 'Activity log', 'Export', 'Integrations']);
 });
 test('manager sees only switched-on sections, never the activity log', () => {
   expect(labels(adminNav({ role: 'manager', sections: ['jobs'] }))).toEqual(['Dashboard', 'Jobs', 'Customers']);
@@ -14,7 +14,7 @@ test('manager sees only switched-on sections, never the activity log', () => {
 test('main admin phone bar puts Users up front, the rest under More', () => {
   const all = adminNav({ role: 'main_admin', sections: [] });
   expect(labels(adminPhoneNav(all))).toEqual(['Dashboard', 'Jobs', 'Users', 'Team', 'More']);
-  expect(labels(adminMoreNav(all))).toEqual(['Bills', 'Quotations', 'Leads', 'Customers', 'Expenses', 'Rate list', 'Activity log', 'Export']);
+  expect(labels(adminMoreNav(all))).toEqual(['Bills', 'Quotations', 'Leads', 'Customers', 'Expenses', 'Rate list', 'Activity log', 'Export', 'Integrations']);
 });
 test('every section is reachable on the phone: bar plus More covers all', () => {
   for (const sections of [[], ['jobs'], ['team', 'bills'], ['team', 'jobs', 'bills', 'quotations', 'leads']] as const) {

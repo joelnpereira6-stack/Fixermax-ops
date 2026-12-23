@@ -59,7 +59,15 @@
           "isAndroidForegroundServiceEnabled": false
         }
       ],
-      "expo-image-picker"
+      "expo-image-picker",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#FFC800",
+          "defaultChannel": "leads"
+        }
+      ]
     ],
     "scheme": "fixermax",
     "backgroundColor": "#141414",

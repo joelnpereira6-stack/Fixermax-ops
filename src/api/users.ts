@@ -38,3 +38,7 @@ export function tempPassword(): string {
 
 /** Main admin: remove a login for good. Their past work stays in reports and the activity log. */
 export const removeUser = (id: string) => run(supabase.rpc('remove_user', { p_user: id }));
+
+/** Links this phone to the signed-in person so they get notifications (e.g. new leads). */
+export const registerPushToken = (token: string, platform: string) =>
+  run(supabase.rpc('register_push_token', { p_token: token, p_platform: platform }));

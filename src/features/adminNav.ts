@@ -17,6 +17,7 @@ export function adminNav(me: Pick<Profile, 'role' | 'sections'>): NavItem[] {
     { href: '/admin/users', label: 'Users', icon: 'user', ok: me.role === 'main_admin' || can(me, 'view', 'team') || can(me, 'view', 'leads') },
     { href: '/admin/activity', label: 'Activity log', icon: 'activity', ok: can(me, 'view', 'activity') },
     { href: '/admin/export', label: 'Export', icon: 'download', ok: can(me, 'view', 'export') },
+    { href: '/admin/integrations', label: 'Integrations', icon: 'refresh', ok: me.role === 'main_admin' },
   ];
   return all.filter((n) => n.ok).map(({ ok: _ok, ...n }) => n);
 }
