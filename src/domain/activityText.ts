@@ -38,6 +38,14 @@ export function activityText(r: Row, names: Record<string, string>): string {
       ? `${who} gave ${names[s(a.user_id)] ?? 'a technician'} an advance of ${formatINR(Number(a.amount_paise ?? 0))}`
       : `${who} ${r.action === 'delete' ? 'deleted' : 'edited'} an advance of ${formatINR(Number(p.amount_paise ?? 0))}`;
   }
+  if (t === 'rate_items') {
+    if (r.action === 'delete') return `${who} deleted rate ${s(b.name)} (${formatINR(Number(b.rate_paise ?? 0))})`;
+    if (r.action === 'insert') return `${who} added rate ${s(a.name)} · ${formatINR(Number(a.rate_paise ?? 0))}`;
+    if (a.rate_paise !== b.rate_paise) return `${who} changed rate ${s(a.name)}: ${formatINR(Number(b.rate_paise ?? 0))} → ${formatINR(Number(a.rate_paise ?? 0))}`;
+    if (a.active !== b.active) return `${who} ${a.active ? 'showed' : 'hid'} rate ${s(a.name)}`;
+    if (a.sort !== b.sort && a.name === b.name && a.unit === b.unit) return `${who} reordered the rate list`;
+    return `${who} edited rate ${s(a.name)}`;
+  }
   if (t === 'customers') return r.action === 'insert' ? `New customer ${s(a.name)}` : `${who} updated customer ${s(a.name)}`;
   if (r.action === 'settings_saved') return `${who} changed the Meta / notification settings`;
   if (r.action === 'delete') {
@@ -66,7 +74,6 @@ export function activityText(r: Row, names: Record<string, string>): string {
   if (t === 'lead_calls') return `${who} logged a call: ${OUTCOME_LABEL[a.outcome as LeadOutcome] ?? s(a.outcome)}${a.follow_up_on ? ` (${s(a.follow_up_on)})` : ''}`;
   if (t === 'attendance') return r.action === 'insert' ? `${who} checked in` : a.check_out_at && !b.check_out_at ? `${who} checked out` : `${who} updated attendance`;
   if (t === 'photos') return `${who} added a photo`;
-  if (t === 'rate_items') return `${who} ${r.action === 'insert' ? 'added' : 'changed'} rate ${s(a.name)}`;
   if (t === 'profiles') return `${who} changed a user profile`;
   if (t === 'job_events') return `${who} recorded a job step`;
   return `${who} ${r.action} ${t ?? ''}`.trim();

@@ -44,3 +44,9 @@ describe('new actions read as plain sentences', () => {
     expect(activityText(row({ table_name: 'documents', before: { number: 'FXM-1', kind: 'invoice', technician_name: 'Anoop' }, after: { number: 'FXM-1', kind: 'invoice', technician_name: 'Rahul' } }), names)).toBe('Joel changed who did the work on FXM-1: Anoop → Rahul');
   });
 });
+
+test('rate list changes read clearly', () => {
+  expect(activityText(row({ action: 'update', actor_id: 'u2', table_name: 'rate_items', before: { name: 'Gas refill', rate_paise: 300000, active: true, sort: 1, unit: 'Per AC' }, after: { name: 'Gas refill', rate_paise: 350000, active: true, sort: 1, unit: 'Per AC' } }), names))
+    .toBe('Joel changed rate Gas refill: ₹ 3,000 → ₹ 3,500');
+  expect(activityText(row({ action: 'delete', actor_id: 'u2', table_name: 'rate_items', before: { name: 'Old item', rate_paise: 50000 } }), names)).toBe('Joel deleted rate Old item (₹ 500)');
+});
