@@ -6,7 +6,7 @@ export function validateJob(v: JobFormValues): JobFormErrors {
   if (!v.customer_name.trim()) e.customer_name = 'Enter the customer name';
   if (v.customer_phone.replace(/\D/g, '').slice(-10).length !== 10) e.customer_phone = 'Enter a 10-digit phone number';
   if (!v.technician_id) e.technician_id = 'Pick a technician';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || Number.isNaN(Date.parse(v.date))) e.date = 'Use YYYY-MM-DD';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || Number.isNaN(Date.parse(v.date))) e.date = 'Pick the date';
   if (v.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time)) e.time = 'Use HH:MM (24-hour)';
   return e;
 }

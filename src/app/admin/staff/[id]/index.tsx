@@ -24,6 +24,7 @@ import { ErrorBox, Skeleton } from '@/ui/States';
 import { useToast } from '@/ui/Toast';
 import { NoAccess } from '@/features/NoAccess';
 import { PAID_BY } from '@/features/expenses/AddExpenseSheet';
+import { DateField } from '@/ui/DateField';
 
 const WEEK = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -133,7 +134,7 @@ export default function StaffProfile() {
         footer={<Button title="Save advance" icon="check" onPress={saveAdvance} loading={busy} />}>
         <Field label="Amount (₹)" value={adv.amount} onChangeText={(v) => setAdv((x) => ({ ...x, amount: v }))} keyboardType="decimal-pad" />
         <Segmented value={adv.paidBy} onChange={(v) => setAdv((x) => ({ ...x, paidBy: v }))} options={PAID_BY} />
-        <Field label="Date" value={adv.day} onChangeText={(v) => setAdv((x) => ({ ...x, day: v }))} placeholder="YYYY-MM-DD" />
+        <DateField label="Date" value={adv.day} onChange={(v) => setAdv((x) => ({ ...x, day: v ?? istDate() }))} max={istDate()} />
         <Field label="Note (optional)" value={adv.note} onChangeText={(v) => setAdv((x) => ({ ...x, note: v }))} placeholder="e.g. Festival advance" />
       </Sheet>
     </Screen>

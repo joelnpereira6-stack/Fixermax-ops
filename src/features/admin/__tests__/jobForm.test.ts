@@ -9,7 +9,7 @@ test('missing technician and phone are reported per field', () => {
   expect(validateJob({ ...ok, technician_id: '', customer_phone: '' })).toEqual({ technician_id: 'Pick a technician', customer_phone: 'Enter a 10-digit phone number' });
 });
 test('bad date or time is reported', () => {
-  expect(validateJob({ ...ok, date: '23-12-2026' }).date).toBe('Use YYYY-MM-DD');
+  expect(validateJob({ ...ok, date: '23-12-2026' }).date).toBe('Pick the date');
   expect(validateJob({ ...ok, time: '25:00' }).time).toBe('Use HH:MM (24-hour)');
 });
 test('date and time are India time', () => {

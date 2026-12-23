@@ -27,6 +27,7 @@ import { Segmented } from '@/ui/Segmented';
 import { useToast } from '@/ui/Toast';
 import { useDraft } from '@/features/tech/useDraft';
 import { pdfFromDoc } from './docFromRow';
+import { DateField } from '@/ui/DateField';
 
 type Draft = {
   clientKey: string; prefilled: boolean;
@@ -192,7 +193,7 @@ export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) 
           ) : null}
         </Card>
       ) : (
-        <Card pad={18}><Field label="Valid until (YYYY-MM-DD)" value={d.validUntil} onChangeText={(v) => setD((x) => ({ ...x, validUntil: v }))} /></Card>
+        <Card pad={18}><DateField label="Valid until" value={d.validUntil || null} onChange={(v) => setD((x) => ({ ...x, validUntil: v ?? '' }))} optional quick={[{ label: '7 days', days: 7 }, { label: '15 days', days: 15 }, { label: '30 days', days: 30 }]} /></Card>
       )}
       <Field label="Notes (optional)" value={d.notes} multiline onChangeText={(v) => setD((x) => ({ ...x, notes: v }))} />
       {error ? <ErrorBox message={error} onRetry={error.startsWith('Add') ? undefined : save} /> : null}

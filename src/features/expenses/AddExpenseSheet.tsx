@@ -17,6 +17,7 @@ import { ErrorBox } from '@/ui/States';
 import { PhotoPicker, type DraftPhoto } from '@/ui/PhotoPicker';
 import { useToast } from '@/ui/Toast';
 import { uploadPending } from '@/features/tech/uploadPending';
+import { DateField } from '@/ui/DateField';
 
 export const CATEGORY: Record<ExpenseCategory, { label: string; icon: IconName }> = {
   petrol: { label: 'Petrol', icon: 'fuel' },
@@ -96,7 +97,7 @@ export function AddExpenseSheet({ visible, onClose, mode }: { visible: boolean; 
       <Field label={d.category === 'petrol' ? 'Pump / shop (optional)' : 'Shop / vendor (optional)'} value={d.vendor} onChangeText={(t) => setD((x) => ({ ...x, vendor: t }))} />
       <Field label="Note (optional)" value={d.note} onChangeText={(t) => setD((x) => ({ ...x, note: t }))}
         placeholder={d.category === 'purchase' ? 'e.g. 4 m copper pipe, capacitor' : d.category === 'petrol' ? 'e.g. 3 L for bike' : 'What was it for?'} />
-      {company ? <Field label="Date" value={d.day} onChangeText={(t) => setD((x) => ({ ...x, day: t }))} placeholder="YYYY-MM-DD" /> : null}
+      {company ? <DateField label="Date" value={d.day} onChange={(t) => setD((x) => ({ ...x, day: t ?? istDate() }))} max={istDate()} /> : null}
       <PhotoPicker label="Bill photo" photos={d.photos} onChange={(p) => setD((x) => ({ ...x, photos: p }))} />
       {error ? <ErrorBox message={error} /> : null}
     </Sheet>

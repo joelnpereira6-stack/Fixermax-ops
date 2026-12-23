@@ -10,6 +10,8 @@ import { Button } from '@/ui/Button';
 import { T } from '@/ui/Text';
 import { ErrorBox } from '@/ui/States';
 import { useToast } from '@/ui/Toast';
+import { DateField } from '@/ui/DateField';
+import { istDate } from '@/lib/dates';
 
 type Form = Record<'name' | 'alt_phone' | 'email' | 'address' | 'area' | 'map_url' | 'ac_units' | 'first_service_on' | 'first_amount' | 'source' | 'notes', string>;
 
@@ -62,7 +64,7 @@ export function CustomerEditSheet({ customer, visible, onClose }: { customer: Cu
       <Field label="Area / place" value={f.area} onChangeText={set('area')} placeholder="e.g. Kazhakuttam" />
       <Field label="Google Maps link" value={f.map_url} onChangeText={set('map_url')} autoCapitalize="none" placeholder="Paste the location link the customer sends" />
       <Field label="AC details" value={f.ac_units} onChangeText={set('ac_units')} placeholder="e.g. 2 × 1.5 ton split (LG), 1 × 1 ton window" />
-      <Field label="First service date" value={f.first_service_on} onChangeText={set('first_service_on')} placeholder="YYYY-MM-DD" />
+      <DateField label="First service date" value={f.first_service_on || null} onChange={(d) => set('first_service_on')(d ?? '')} optional max={istDate()} testID="first-service-date" />
       <Field label="First service amount (₹)" value={f.first_amount} onChangeText={set('first_amount')} keyboardType="decimal-pad" />
       <Field label="How they found us" value={f.source} onChangeText={set('source')} placeholder="e.g. Instagram, friend, JustDial" />
       <Field label="Notes" value={f.notes} onChangeText={set('notes')} multiline placeholder="e.g. Call after 5 pm, gate code 1234" />

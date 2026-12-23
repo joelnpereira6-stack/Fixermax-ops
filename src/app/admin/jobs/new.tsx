@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createJob } from '@/api/jobs';
@@ -8,7 +8,7 @@ import { toAppError } from '@/api/errors';
 import { can } from '@/domain/roles';
 import { istDate } from '@/lib/dates';
 import { useMe, useSession } from '@/session/SessionProvider';
-import { colors } from '@/theme/tokens';
+import { colors, fonts } from '@/theme/tokens';
 import { Screen } from '@/ui/Screen';
 import { Card } from '@/ui/Card';
 import { Field } from '@/ui/Field';
@@ -20,6 +20,7 @@ import { useToast } from '@/ui/Toast';
 import { TechPicker } from '@/features/admin/TechPicker';
 import { toScheduledISO, validateJob, type JobFormErrors } from '@/features/admin/jobForm';
 import { NoAccess } from '@/features/NoAccess';
+import { DateField, slotLabel, TIME_SLOTS } from '@/ui/DateField';
 
 const TYPES = ['Installation', 'Service', 'Repair', 'Gas filling', 'Uninstallation', 'Other'];
 
@@ -91,8 +92,20 @@ export default function NewJob() {
       <Card pad={18}>
         <T v="label">When and who</T>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1 }}><Field label="Date" value={v.date} onChangeText={set('date')} placeholder="YYYY-MM-DD" error={errors.date} /></View>
-          <View style={{ flex: 1 }}><Field label="Time" value={v.time} onChangeText={set('time')} placeholder="HH:MM" error={errors.time} /></View>
+          <View style={{ flex: 1, gap: 10 }}>
+            <DateField label="Date" value={v.date || null} onChange={(d) => set('date')(d ?? '')} optional quick={[{ label: 'Today', days: 0 }, { label: 'Tomorrow', days: 1 }]} />
+            {errors.date ? <T v="small" style={{ color: colors.danger }}>{errors.date}</T> : null}
+            <T v="bodyBold" style={{ fontSize: 14 }}>Time</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {TIME_SLOTS.map((t) => (
+                <Pressable key={t} accessibilityRole="radio" accessibilityState={{ checked: v.time === t }} onPress={() => set('time')(v.time === t ? '' : t)}
+                  style={{ height: 38, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: v.time === t ? colors.black : colors.bg }}>
+                  <T style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: v.time === t ? colors.white : colors.black }}>{slotLabel(t)}</T>
+                </Pressable>
+              ))}
+            </View>
+            {errors.time ? <T v="small" style={{ color: colors.danger }}>{errors.time}</T> : null}
+          </View>
         </View>
         <TechPicker techs={techs.data ?? []} value={v.technician_id} onChange={set('technician_id')} error={errors.technician_id} />
       </Card>
