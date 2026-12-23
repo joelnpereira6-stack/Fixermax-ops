@@ -21,6 +21,7 @@ const P: Record<string, (c: string) => React.ReactNode> = {
   file: () => <><Path d="M6 3h8l5 5v13H6z" /><Path d="M14 3v5h5" /></>,
   grid: () => <><Rect x={3} y={3} width={7} height={7} rx={1.5} /><Rect x={14} y={3} width={7} height={7} rx={1.5} /><Rect x={3} y={14} width={7} height={7} rx={1.5} /><Rect x={14} y={14} width={7} height={7} rx={1.5} /></>,
   activity: () => <Path d="M3 12h4l3-8 4 16 3-8h4" />,
+  bell: () => <><Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
   search: () => <><Circle cx={11} cy={11} r={7} /><Path d="M20 20l-3.5-3.5" /></>,
   share: () => <Path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6" />,
   cal: () => <><Rect x={3} y={5} width={18} height={16} rx={2} /><Path d="M3 10h18M8 3v4M16 3v4" /></>,

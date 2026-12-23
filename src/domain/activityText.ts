@@ -19,6 +19,12 @@ export function activityText(r: Row, names: Record<string, string>): string {
     case 'admin_reset_password': return `${who} reset a password`;
     case 'admin_set_active': return `${who} ${a.active ? 'enabled' : 'disabled'} a login`;
     case 'admin_update': return `${who} changed a user's details or access`;
+    case 'job_step_back': return `${who} undid a step on job #FX-${s(b.job_no)}: ${STATUS_LABEL[b.status as JobStatus] ?? s(b.status)} → ${STATUS_LABEL[a.status as JobStatus] ?? s(a.status)}`;
+    case 'reopen_lead': return `${who} re-opened lead ${s(b.name)}`;
+    case 'office_check_in': return `${who} checked in ${names[s(a.user_id)] ?? 'a team member'} (missed check-in)`;
+    case 'office_check_out': return `${who} checked out ${names[s(a.user_id)] ?? 'a team member'} (missed check-out)`;
+    case 'alert_sent': return `${who} sent the alert "${s(a.title)}" to ${s(a.count)} ${Number(a.count) === 1 ? 'person' : 'people'}`;
+    case 'export_customers': return `${who} exported ${s(a.count)} billed customers`;
     case 'reopen_day': return `${who} re-opened ${(b.user_id && names[s(b.user_id)]) || 'a'}${b.user_id && names[s(b.user_id)] ? "'s" : ''} day ${s(b.day)}${b.cash_in_hand_paise != null ? ` (cash entered was ${formatINR(Number(b.cash_in_hand_paise))})` : ''}`;
   }
   const t = r.table_name;

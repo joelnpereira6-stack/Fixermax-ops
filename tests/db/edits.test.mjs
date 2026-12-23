@@ -270,6 +270,21 @@ test('billed customers export: one row per customer, main admin only', async () 
   assert.equal(f.last_bill, '2026-12-20');
   assert.match(f.services, /AC service/);
   assert.match(f.services, /Gas refill/);
+  assert.equal((await one(s.db, `select count(*)::int n from activity_log where action='export_customers'`)).n, 1, 'export is logged');
   await as(s.db, s.mgr);
   await assert.rejects(s.db.query(`select billed_customers('2026-12-01','2026-12-31')`));
+});
+
+test('lead page shows its bookings to lead workers only', async () => {
+  const s = await setup();
+  await as(s.db, s.tele);
+  const id = (await one(s.db, `select add_lead('Joy', '9847012121', null, null) r`)).r.id;
+  await s.db.query(`select convert_lead($1, $2, '2026-12-26T04:30:00Z')`, [id, s.t1]);
+  await as(s.db, s.tele2);
+  const b = (await one(s.db, `select lead_bookings($1) r`, [id])).r;
+  assert.equal(b.length, 1);
+  assert.equal(b[0].technician_name, 'Rahul');
+  assert.equal(b[0].current, true);
+  await as(s.db, s.t1);
+  await assert.rejects(s.db.query(`select lead_bookings($1)`, [id]));
 });

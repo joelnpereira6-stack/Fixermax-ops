@@ -17,6 +17,7 @@ import { Screen } from '@/ui/Screen';
 import { Card } from '@/ui/Card';
 import { T } from '@/ui/Text';
 import { Button, IconButton } from '@/ui/Button';
+import { AlertSheet } from '@/features/team/AlertSheet';
 import { Field } from '@/ui/Field';
 import { Sheet } from '@/ui/Sheet';
 import { Segmented } from '@/ui/Segmented';
@@ -32,6 +33,7 @@ export default function StaffProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
   const qc = useQueryClient();
+  const [alerting, setAlerting] = useState(false);
   const toast = useToast();
   const ok = can(me, 'view', 'team');
   const [month, setMonth] = useState(istDate().slice(0, 7));
@@ -68,6 +70,13 @@ export default function StaffProfile() {
     <Screen back title={person?.full_name ?? 'Team member'} contentStyle={{ maxWidth: 900 }}
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} />}>
       {person ? <T v="muted">{ROLE_LABEL[person.role]} · {person.username}{person.phone ? ` · ${person.phone}` : ''}</T> : null}
+      {person && person.id !== me.id && person.role !== 'main_admin' ? (
+        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+          <Button title="Alert" icon="bell" size="md" onPress={() => setAlerting(true)} testID="alert-person" />
+          <Button title="Today" icon="cal" kind="secondary" size="md" onPress={() => router.push(`/admin/staff/${id}/${today}`)} testID="person-today" />
+        </View>
+      ) : null}
+      {person ? <AlertSheet visible={alerting} onClose={() => setAlerting(false)} userId={person.id} name={person.full_name} /> : null}
 
       <Card pad={18}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

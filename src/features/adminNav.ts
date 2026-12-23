@@ -9,6 +9,7 @@ export function adminNav(me: Pick<Profile, 'role' | 'sections'>): NavItem[] {
     { href: '/admin/team', label: 'Team', icon: 'users', ok: can(me, 'view', 'team') },
     { href: '/admin/jobs', label: 'Jobs', icon: 'brief', ok: can(me, 'view', 'jobs') },
     { href: '/admin/bills', label: 'Bills', icon: 'receipt', ok: can(me, 'view', 'bills') },
+    { href: '/admin/reports', label: 'Sales reports', icon: 'activity', ok: can(me, 'view', 'bills') },
     { href: '/admin/quotes', label: 'Quotations', icon: 'file', ok: can(me, 'view', 'quotations') },
     { href: '/admin/leads', label: 'Leads', icon: 'list', ok: can(me, 'view', 'leads') },
     { href: '/admin/customers', label: 'Customers', icon: 'users', ok: can(me, 'view', 'leads') || can(me, 'view', 'jobs') || can(me, 'view', 'bills') },
@@ -17,7 +18,8 @@ export function adminNav(me: Pick<Profile, 'role' | 'sections'>): NavItem[] {
     { href: '/admin/users', label: 'Users', icon: 'user', ok: me.role === 'main_admin' || can(me, 'view', 'team') || can(me, 'view', 'leads') },
     { href: '/admin/activity', label: 'Activity log', icon: 'activity', ok: can(me, 'view', 'activity') },
     { href: '/admin/export', label: 'Export', icon: 'download', ok: can(me, 'view', 'export') },
-    { href: '/admin/integrations', label: 'Integrations', icon: 'refresh', ok: me.role === 'main_admin' },
+    // Integrations (Meta leads, Firebase) is hidden for now; the screen stays at /admin/integrations.
+    { href: '/admin/integrations', label: 'Integrations', icon: 'refresh', ok: false },
   ];
   return all.filter((n) => n.ok).map(({ ok: _ok, ...n }) => n);
 }

@@ -509,10 +509,11 @@ end $$;
 -- ================= BILLED CUSTOMERS (export) =================
 -- Main admin: everyone we have billed in a period, one row per customer (by phone), for marketing and records.
 create or replace function public.billed_customers(p_from date, p_to date) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public as $$
+declare res jsonb;
 begin
   if not public.is_admin() then raise exception 'Only the main admin can export customer data' using errcode = '42501'; end if;
-  return coalesce((select jsonb_agg(x order by x ->> 'last_bill' desc) from (
+  res := coalesce((select jsonb_agg(x order by x ->> 'last_bill' desc) from (
     select jsonb_build_object(
       'name', coalesce(max(c.name), max(d.customer_name)),
       'phone', coalesce(c.phone, public.norm_phone(d.customer_phone)),
@@ -538,6 +539,23 @@ begin
        and coalesce(c.phone, public.norm_phone(d.customer_phone)) is not null
      group by coalesce(d.customer_id::text, public.norm_phone(d.customer_phone)), c.phone, public.norm_phone(d.customer_phone)
   ) s), '[]'::jsonb);
+  insert into public.activity_log(actor_id, action, table_name, after)
+  values (auth.uid(), 'export_customers', 'customers', jsonb_build_object('from', p_from, 'to', p_to, 'count', jsonb_array_length(res)));
+  return res;
 end $$;
 revoke all on function public.billed_customers(date, date) from public, anon;
 grant execute on function public.billed_customers(date, date) to authenticated;
+
+-- The job booked for a lead (and earlier ones), for anyone who works leads.
+create or replace function public.lead_bookings(p_lead uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.can_work_leads() then raise exception 'Not allowed' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', j.id, 'job_no', j.job_no, 'status', j.status, 'scheduled_at', j.scheduled_at, 'technician_id', j.technician_id,
+      'technician_name', p.full_name, 'address', j.address, 'notes', j.notes, 'current', j.id = l.converted_job_id) order by j.created_at desc)
+    from public.jobs j join public.leads l on l.id = p_lead left join public.profiles p on p.id = j.technician_id
+   where j.lead_id = p_lead and j.deleted_at is null), '[]'::jsonb);
+end $$;
+revoke all on function public.lead_bookings(uuid) from public, anon;
+grant execute on function public.lead_bookings(uuid) to authenticated;

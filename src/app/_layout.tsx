@@ -12,6 +12,7 @@ import { SessionProvider, useSession } from '@/session/SessionProvider';
 import '@/features/tracking/tracker';
 import { UpdatePrompt } from '@/features/update/UpdatePrompt';
 import { usePush } from '@/features/push/usePush';
+import { NoticePopup } from '@/features/notices/NoticePopup';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 const queryClient = new QueryClient({
@@ -34,7 +35,7 @@ function Gate() {
 function SignedInOnly({ children }: { children: React.ReactNode }) {
   const { profile } = useSession();
   usePush(profile?.id ?? null, profile?.role ?? null);
-  return profile ? <>{children}</> : null;
+  return profile ? <>{children}<NoticePopup userId={profile.id} /></> : null;
 }
 
 export default function RootLayout() {

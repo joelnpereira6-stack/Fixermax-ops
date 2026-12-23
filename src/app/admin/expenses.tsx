@@ -7,7 +7,7 @@ import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { listStaff } from '@/api/users';
 import { photosFor } from '@/api/photos';
 import { toAppError } from '@/api/errors';
-import type { ExpenseCategory } from '@/api/types';
+import type { Expense, ExpenseCategory } from '@/api/types';
 import { can } from '@/domain/roles';
 import { formatINR } from '@/domain/money';
 import { fmtDay, fmtTime } from '@/lib/dates';
@@ -18,6 +18,7 @@ import { Screen } from '@/ui/Screen';
 import { Card } from '@/ui/Card';
 import { T } from '@/ui/Text';
 import { Button, IconButton } from '@/ui/Button';
+import { EditExpenseSheet } from '@/features/expenses/EditExpenseSheet';
 import { Icon } from '@/ui/Icon';
 import { Segmented } from '@/ui/Segmented';
 import { Empty, ErrorBox, Skeleton } from '@/ui/States';
@@ -35,6 +36,7 @@ export default function Expenses() {
   const [who, setWho] = useState<string>('all');
   const [open, setOpen] = useState(false);
   const [del, setDel] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Expense | null>(null);
   const r = rangeFor(range);
   const techs = useQuery({ queryKey: ['staff', 'technician'], queryFn: () => listStaff('technician'), enabled: ok });
   const q = useQuery({
@@ -102,6 +104,7 @@ export default function Expenses() {
                   <T v="small">{[fmtTime(e.created_at), e.paid_by.toUpperCase(), e.vendor, e.note].filter(Boolean).join(' · ')}</T>
                 </View>
                 <T v="bodyBold">{formatINR(e.amount_paise)}</T>
+                {can(me, 'edit', 'expenses') ? <IconButton icon="file" label="Edit expense" bg={colors.bg} size={34} onPress={() => setEditing(e)} /> : null}
                 {me.role === 'main_admin' ? <IconButton icon="x" label="Delete expense" bg={colors.bg} size={34}
                   onPress={() => setDel(e.id)} /> : null}
               </View>
@@ -118,6 +121,7 @@ export default function Expenses() {
           ))}
         </Card>
       ))}
+      <EditExpenseSheet e={editing} onClose={() => setEditing(null)} />
       <ConfirmSheet visible={!!del} onClose={() => setDel(null)} title="Delete this expense?" confirm="Delete expense" danger
         text="It disappears from totals and reports. The activity log keeps a full copy, with who deleted it and when."
         onConfirm={async () => { try { await removeRecord('expenses', del!); await qc.invalidateQueries({ queryKey: ['expenses'] }); toast('Deleted', 'ok'); } catch (err) { toast(toAppError(err).message, 'error'); } }} />

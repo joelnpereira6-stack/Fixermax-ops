@@ -24,6 +24,11 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from 'react-native';
 import { CustomerEditSheet } from '@/features/customers/CustomerEditSheet';
 import { DeleteButton } from '@/features/admin/DeleteButton';
+import { reopenLead } from '@/api/edits';
+import { ConfirmSheet } from '@/ui/ConfirmSheet';
+import { fonts } from '@/theme/tokens';
+import { BookingCard } from './BookingCard';
+import { EditLeadSheet } from './EditLeadSheet';
 
 export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean }) {
   const qc = useQueryClient();
@@ -38,6 +43,8 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
   const [details, setDetails] = useState(false);
   const cust = useQuery({ queryKey: ['customer', 'row', lead.data?.customer_id], queryFn: () => getCustomer(lead.data!.customer_id!), enabled: !!lead.data?.customer_id });
   const [convert, setConvert] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [reopen, setReopen] = useState(false);
   const [tech, setTech] = useState('');
   const [busy, setBusy] = useState(false);
   const l = lead.data;
@@ -65,16 +72,24 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
           {open ? <Button title="Call now" icon="phone" onPress={() => { markCalled(l.id).then(() => qc.invalidateQueries({ queryKey: ['leads'] })).catch(() => undefined); Linking.openURL(`tel:${l.phone}`); setOutcome(true); }} style={{ flex: 1 }} /> : null}
         </View>
         {canConvert && l.status === 'converted' && !l.converted_job_id ? <Button title="Create job" icon="brief" kind="dark" onPress={() => setConvert(true)} /> : null}
-        {l.converted_job_id && canConvert ? <Button title="Open job" icon="brief" kind="dark" onPress={() => router.push(`/admin/jobs/${l.converted_job_id}`)} /> : null}
       </>}>
       <Card pad={18}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <T v="title" style={{ flex: 1 }}>{l.name}</T>
           <Pill text={MARK[leadMark(l)].label} bg={MARK[leadMark(l)].bg} fg={MARK[leadMark(l)].fg} />
         </View>
-        <T v="muted">{l.phone}{l.area ? ` · ${l.area}` : ''}</T>
+        <T style={{ fontFamily: fonts.bodyBold, fontSize: 18 }} selectable>{l.phone.length === 10 ? `${l.phone.slice(0, 5)} ${l.phone.slice(5)}` : l.phone}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon name="pin" size={16} />
+          <T style={{ fontFamily: fonts.bodyMedium, fontSize: 16, flex: 1 }}>{l.area || 'No location yet'}</T>
+        </View>
         {l.notes ? <T>{l.notes}</T> : null}
-        {l.source ? <T v="small">Source: {l.source}</T> : null}
+        {l.follow_up_on && l.status === 'follow_up' ? <T v="small">Call back on {fmtDay(l.follow_up_on + 'T06:00:00Z')}</T> : null}
+        <T v="small">{l.source ? `Source: ${l.source} · ` : ''}Came in {fmtDay(l.received_at ?? l.created_at)}, {fmtTime(l.received_at ?? l.created_at)}</T>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button title="Edit lead" icon="file" kind="secondary" size="md" onPress={() => setEditing(true)} style={{ flex: 1 }} testID="edit-lead" />
+          {!open ? <Button title="Re-open lead" icon="refresh" kind="secondary" size="md" onPress={() => setReopen(true)} style={{ flex: 1 }} testID="reopen-lead" /> : null}
+        </View>
       </Card>
       {cust.data ? (
         <Card pad={18}>
@@ -94,6 +109,7 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
           </View>
         </Card>
       ) : null}
+      <BookingCard leadId={l.id} office={canConvert} />
       <Card pad={18}>
         <T v="label">Calls</T>
         {calls.isLoading ? <Skeleton h={60} /> : !calls.data?.length ? <T v="muted">Not called yet</T> : calls.data.map((c) => (
@@ -106,6 +122,15 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
       </Card>
       <DeleteButton table="leads" id={l.id} what="lead" />
       <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async (o) => { setOutcome(false); toast(o.booked ? 'Job booked and sent to the technician' : 'Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); await qc.invalidateQueries({ queryKey: ['customer'] }); if (o.bill) router.push(`/bill/new?lead=${l.id}`); else if (cust.data) setDetails(true); }} />
+      <EditLeadSheet lead={l} visible={editing} onClose={() => setEditing(false)} office={me.role === 'main_admin' || me.role === 'manager'} />
+      <ConfirmSheet visible={reopen} onClose={() => setReopen(false)} title="Re-open this lead?" confirm="Re-open"
+        text={l.status === 'converted'
+          ? 'The lead goes back to Call back for today. If its job has not started yet, that job is cancelled. A finished job stays as it is, and confirming again books a new job.'
+          : 'The lead goes back to Call back for today so it can be called again.'}
+        onConfirm={async () => {
+          try { await reopenLead(l.id, null); await qc.invalidateQueries({ queryKey: ['leads'] }); await qc.invalidateQueries({ queryKey: ['jobs'] }); toast('Lead re-opened', 'ok'); }
+          catch (e) { toast(toAppError(e).message, 'error'); }
+        }} />
       {cust.data ? <CustomerEditSheet customer={cust.data} visible={details} onClose={() => setDetails(false)} /> : null}
       <Sheet visible={convert} onClose={() => setConvert(false)} title="Create job" footer={<Button title="Create job" onPress={doConvert} loading={busy} />}>
         <T v="muted">Name, phone and area come from the lead. You can add the date and AC details on the job.</T>

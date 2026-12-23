@@ -3,47 +3,49 @@ import type { Lead } from '@/api/types';
 import { leadMark, MARK } from '@/domain/leads';
 import { fmtDay, fmtTime } from '@/lib/dates';
 import { ago } from '@/lib/ago';
-import { colors } from '@/theme/tokens';
+import { colors, fonts } from '@/theme/tokens';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
-import { Pill } from '@/ui/Pill';
 import { T } from '@/ui/Text';
 
-/** One lead. The coloured edge and tag show where it stands: yellow not called, blue called, green confirmed, red not picked. */
+const spaced = (p: string) => (p.length === 10 ? `${p.slice(0, 5)} ${p.slice(5)}` : p);
+
+/** One lead: name and number big, then the place, then the date small. Coloured edge: yellow not called, blue called, green confirmed, red not picked. */
 export function LeadCard({ lead, onPress, onCall, assignee, caller }: { lead: Lead; onPress: () => void; onCall?: () => void; assignee?: string; caller?: string }) {
-  const m = MARK[leadMark(lead)];
-  const sub = [lead.area, lead.notes].filter(Boolean).join(' · ');
+  const mark = leadMark(lead);
+  const m = MARK[mark];
+  const isNew = !lead.last_called_at && lead.status === 'new';
+  const when = lead.received_at ?? lead.created_at;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${lead.name}, ${m.label}${sub ? ', ' + sub : ''}`} onPress={onPress} testID={`lead-${lead.id}`}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${lead.name}, ${spaced(lead.phone)}${lead.area ? `, ${lead.area}` : ''}, ${isNew ? 'new' : m.label}`} onPress={onPress} testID={`lead-${lead.id}`}>
       <Card pad={14} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderLeftWidth: 6, borderLeftColor: m.bar }}>
-        <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <T v="bodyBold" style={{ fontSize: 16, flexShrink: 1 }} numberOfLines={1}>{lead.name}</T>
-            {lead.meta_lead_id ? <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: '#E8EEFF' }}><T style={{ fontSize: 11, fontWeight: '700', color: '#1F4FD8' }}>META</T></View> : null}
+            <T style={{ fontFamily: fonts.heading, fontSize: 18, lineHeight: 22, flexShrink: 1 }} numberOfLines={1}>{lead.name}</T>
+            {isNew ? <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.yellow }}><T style={{ fontSize: 11, fontFamily: fonts.bodyBold }}>NEW</T></View> : null}
+            {lead.meta_lead_id ? <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: '#E8EEFF' }}><T style={{ fontSize: 11, fontFamily: fonts.bodyBold, color: '#1F4FD8' }}>META</T></View> : null}
           </View>
-          <T v="small" accessibilityLabel={`Came in ${ago(lead.received_at ?? lead.created_at)}`}>
-            {ago(lead.received_at ?? lead.created_at)} · {fmtDay(lead.received_at ?? lead.created_at)} {fmtTime(lead.received_at ?? lead.created_at)}{lead.meta_form ? ` · ${lead.meta_form}` : ''}
-          </T>
-          <T v="small" numberOfLines={1}>{sub || lead.phone}</T>
-          {lead.last_called_at ? <T v="small">Called {ago(lead.last_called_at)}{caller ? ` by ${caller}` : ''}</T> : null}
-          {lead.follow_up_on && lead.status === 'follow_up' ? <T v="small">Call on {fmtDay(lead.follow_up_on + 'T06:00:00Z')}</T> : null}
-          {lead.last_tags?.length ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 2 }}>
-              {lead.last_tags.slice(0, 4).map((t) => (
-                <View key={t} style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.bg }}>
-                  <T style={{ fontSize: 11, color: colors.grey }}>{t}</T>
-                </View>
-              ))}
+          <T style={{ fontFamily: fonts.bodyBold, fontSize: 16, letterSpacing: 0.3 }} selectable>{spaced(lead.phone)}</T>
+          {lead.area ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="pin" size={14} />
+              <T style={{ fontFamily: fonts.bodyMedium, fontSize: 14, flexShrink: 1 }} numberOfLines={1}>{lead.area}</T>
             </View>
           ) : null}
-          {assignee ? <T v="small">{assignee}</T> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: m.bg }}><T style={{ fontSize: 11, fontFamily: fonts.bodyBold, color: m.fg }}>{m.label}</T></View>
+            <T style={{ fontSize: 11, color: colors.grey }}>{ago(when)} · {fmtDay(when)} {fmtTime(when)}{lead.meta_form ? ` · ${lead.meta_form}` : ''}</T>
+          </View>
+          {lead.last_called_at ? <T style={{ fontSize: 11, color: colors.grey }}>Called {ago(lead.last_called_at)}{caller ? ` by ${caller}` : ''}{lead.follow_up_on && lead.status === 'follow_up' ? ` · call on ${fmtDay(lead.follow_up_on + 'T06:00:00Z')}` : ''}</T> : null}
+          {lead.last_tags?.length ? <T style={{ fontSize: 11, color: colors.grey }} numberOfLines={1}>{lead.last_tags.join(' · ')}</T> : null}
+          {lead.notes ? <T style={{ fontSize: 12, color: colors.grey }} numberOfLines={1}>{lead.notes}</T> : null}
+          {assignee ? <T style={{ fontSize: 11, color: colors.grey }}>{assignee}</T> : null}
         </View>
-        <Pill text={m.label} bg={m.bg} fg={m.fg} />
         {onCall ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Call ${lead.name}`} hitSlop={6} testID={`call-${lead.id}`}
             onPress={() => { Linking.openURL(`tel:${lead.phone}`); onCall(); }}
-            style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 999, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-            <Icon name="phone" size={20} />
+            style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 999, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+            <Icon name="phone" size={22} />
           </Pressable>
         ) : null}
       </Card>

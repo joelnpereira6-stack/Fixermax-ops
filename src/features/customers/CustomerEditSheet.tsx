@@ -12,6 +12,8 @@ import { ErrorBox } from '@/ui/States';
 import { useToast } from '@/ui/Toast';
 import { DateField } from '@/ui/DateField';
 import { istDate } from '@/lib/dates';
+import { changeCustomerPhone } from '@/api/edits';
+import { useMe } from '@/session/SessionProvider';
 
 type Form = Record<'name' | 'alt_phone' | 'email' | 'address' | 'area' | 'map_url' | 'ac_units' | 'first_service_on' | 'first_amount' | 'source' | 'notes', string>;
 
@@ -26,9 +28,12 @@ export function CustomerEditSheet({ customer, visible, onClose }: { customer: Cu
   const qc = useQueryClient();
   const toast = useToast();
   const [f, setF] = useState<Form>(() => fromCustomer(customer));
+  const me = useMe();
+  const office = me.role === 'main_admin' || me.role === 'manager';
+  const [phone, setPhone] = useState(customer.phone ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { if (visible) setF(fromCustomer(customer)); }, [visible, customer]);
+  useEffect(() => { if (visible) { setF(fromCustomer(customer)); setPhone(customer.phone ?? ''); } }, [visible, customer]);
   const set = (k: keyof Form) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   const save = async () => {
@@ -43,6 +48,7 @@ export function CustomerEditSheet({ customer, visible, onClose }: { customer: Cu
     };
     setBusy(true);
     try {
+      if (office && phone.replace(/\D/g, '').slice(-10) !== (customer.phone ?? '')) await changeCustomerPhone(customer.id, phone);
       await updateCustomer(customer.id, fields);
       await Promise.all([qc.invalidateQueries({ queryKey: ['customer'] }), qc.invalidateQueries({ queryKey: ['customers'] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
       toast('Customer details saved', 'ok');
@@ -58,6 +64,7 @@ export function CustomerEditSheet({ customer, visible, onClose }: { customer: Cu
     <Sheet visible={visible} onClose={onClose} title="Customer details" footer={<Button title="Save details" icon="check" onPress={save} loading={busy} testID="save-customer" />}>
       <T v="small">All fields are optional. Fill in whatever the customer tells you.</T>
       <Field label="Name" value={f.name} onChangeText={set('name')} />
+      {office ? <Field label="Main phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="customer-main-phone" /> : null}
       <Field label="Other phone" value={f.alt_phone} onChangeText={set('alt_phone')} keyboardType="phone-pad" />
       <Field label="Email" value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" />
       <Field label="Address / house name" value={f.address} onChangeText={set('address')} multiline placeholder="House name, street, landmark" />

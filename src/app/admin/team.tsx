@@ -14,12 +14,15 @@ import { T } from '@/ui/Text';
 import { Button } from '@/ui/Button';
 import { Empty, ErrorBox, Skeleton } from '@/ui/States';
 import { TeamList } from '@/features/admin/TeamList';
+import { AlertSheet } from '@/features/team/AlertSheet';
+import { useState } from 'react';
 import { useLive } from '@/features/admin/useLive';
 import { NoAccess } from '@/features/NoAccess';
 
 export default function Team() {
   const me = useMe();
   const ok = can(me, 'view', 'team');
+  const [alerting, setAlerting] = useState(false);
   const team = useQuery({ queryKey: ['team'], queryFn: teamToday, enabled: ok });
   const jobs = useQuery({ queryKey: ['jobs', 'open'], queryFn: () => listJobs({ statuses: ['accepted', 'reached_site'] }), enabled: ok });
   const day = useQuery({ queryKey: ['team', 'day', istDate()], queryFn: () => teamDaySummary(istDate()), enabled: ok });
@@ -29,8 +32,12 @@ export default function Team() {
     <Screen contentStyle={{ maxWidth: 1000 }} refreshControl={<RefreshControl refreshing={team.isRefetching} onRefresh={() => { team.refetch(); }} />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <T v="display" accessibilityRole="header">Team</T>
-        <Button title="Add user" icon="plus" size="md" onPress={() => router.push('/admin/users/new')} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button title="Alert" icon="bell" kind="secondary" size="md" onPress={() => setAlerting(true)} testID="alert-group" />
+          <Button title="Add user" icon="plus" size="md" onPress={() => router.push('/admin/users/new')} />
+        </View>
       </View>
+      <AlertSheet visible={alerting} onClose={() => setAlerting(false)} />
       <T v="muted">{fmtLongDay()} · check-ins update live</T>
       {team.isLoading ? <Skeleton h={240} /> : team.error ? <ErrorBox message={toAppError(team.error).message} onRetry={() => team.refetch()} /> : !team.data?.length ? (
         <Empty icon="users" title="No team members yet" text="Tap Add user to create technician and telecaller logins." />

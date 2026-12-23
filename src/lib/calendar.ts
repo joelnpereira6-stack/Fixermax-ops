@@ -39,3 +39,9 @@ export function fmtPicked(day: string, today: string): string {
 
 /** Date 'YYYY-MM-DD' + time 'HH:MM' in India time → ISO moment. */
 export const combineIST = (day: string, time: string) => new Date(`${day}T${time}:00+05:30`).toISOString();
+
+/** An ISO time → India date (YYYY-MM-DD) and time (HH:MM). */
+export const splitIST = (iso: string) => {
+  const t = new Date(new Date(iso).getTime() + 330 * 60000).toISOString();
+  return { day: t.slice(0, 10), time: t.slice(11, 16) };
+};

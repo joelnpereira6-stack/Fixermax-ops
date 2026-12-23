@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { setJobStatus, updateJob } from '@/api/jobs';
+import { setJobStatus } from '@/api/jobs';
 import { listDocuments } from '@/api/documents';
 import { listStaff } from '@/api/users';
 import { toAppError } from '@/api/errors';
@@ -25,6 +25,10 @@ import { TechPicker } from '@/features/admin/TechPicker';
 import { useLive } from '@/features/admin/useLive';
 import { NoAccess } from '@/features/NoAccess';
 import { DeleteButton } from '@/features/admin/DeleteButton';
+import { jobStepBack, restoreJob, updateJobDetails } from '@/api/edits';
+import { ConfirmSheet } from '@/ui/ConfirmSheet';
+import { STATUS_LABEL } from '@/domain/jobs';
+import { JobEditSheet } from '@/features/jobs/JobEditSheet';
 
 export default function AdminJob() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,6 +41,8 @@ export default function AdminJob() {
   const [reassign, setReassign] = useState(false);
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [ask, setAsk] = useState<null | 'cancel' | 'back' | 'restore'>(null);
   useLive(['jobs', 'job_events'], [['job', id]]);
   if (!can(me, 'view', 'jobs')) return <NoAccess />;
   const j = job.data;
@@ -47,14 +53,22 @@ export default function AdminJob() {
 
   const doReassign = async () => {
     setBusy(true);
-    try { await updateJob(id, { technician_id: pick }); await refresh(); setReassign(false); toast('Technician changed', 'ok'); }
+    try { await updateJobDetails(id, { technician_id: pick }); await refresh(); setReassign(false); toast('Technician changed', 'ok'); }
     catch (e) { toast(toAppError(e).message, 'error'); } finally { setBusy(false); }
   };
   const cancel = async () => {
-    setBusy(true);
-    try { await setJobStatus(id, 'cancelled', { note: 'Cancelled by office' }); await refresh(); toast('Job cancelled', 'ok'); }
-    catch (e) { toast(toAppError(e).message, 'error'); } finally { setBusy(false); }
+    try { await setJobStatus(id, 'cancelled', { note: 'Cancelled by office' }); await refresh(); toast('Job cancelled. You can restore it if needed.', 'ok'); }
+    catch (e) { toast(toAppError(e).message, 'error'); }
   };
+  const back = async () => {
+    try { const r = await jobStepBack(id); await refresh(); toast(`Moved back to ${STATUS_LABEL[r.status]}`, 'ok'); }
+    catch (e) { toast(toAppError(e).message, 'error'); }
+  };
+  const restore = async () => {
+    try { const r = await restoreJob(id); await refresh(); toast(`Job restored (${STATUS_LABEL[r.status]})`, 'ok'); }
+    catch (e) { toast(toAppError(e).message, 'error'); }
+  };
+  const prevStep: Record<string, string> = { accepted: STATUS_LABEL.assigned, reached_site: STATUS_LABEL.accepted, completed: STATUS_LABEL.reached_site };
   const open = j.status !== 'billed' && j.status !== 'cancelled';
   return (
     <Screen back title={`Job #FX-${j.job_no}`} right={<StatusPill status={j.status} />} contentStyle={{ maxWidth: 900 }}
@@ -102,12 +116,24 @@ export default function AdminJob() {
           {j.parts_used ? <T v="small">Parts: {j.parts_used}</T> : null}
         </Card>
       ) : null}
-      {edit && open ? (
+      {edit ? (
         <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
-          <Button title="Change technician" icon="users" kind="secondary" size="md" onPress={() => { setPick(j.technician_id ?? ''); setReassign(true); }} />
-          <Button title="Cancel job" icon="x" kind="danger" size="md" onPress={cancel} loading={busy} />
+          {open ? <Button title="Edit job" icon="file" kind="secondary" size="md" onPress={() => setEditing(true)} testID="edit-job" /> : null}
+          {open ? <Button title="Change technician" icon="users" kind="secondary" size="md" onPress={() => { setPick(j.technician_id ?? ''); setReassign(true); }} /> : null}
+          {prevStep[j.status] ? <Button title={`Undo: back to ${prevStep[j.status]}`} icon="refresh" kind="secondary" size="md" onPress={() => setAsk('back')} testID="job-step-back" /> : null}
+          {j.status === 'cancelled' ? <Button title="Restore job" icon="refresh" kind="secondary" size="md" onPress={() => setAsk('restore')} testID="restore-job" /> : null}
+          {open ? <Button title="Cancel job" icon="x" kind="danger" size="md" onPress={() => setAsk('cancel')} testID="cancel-job" /> : null}
         </View>
       ) : null}
+      {j.status === 'billed' && edit ? <T v="small">This job is billed. To change it, edit the bill, or delete the bill to reopen the job.</T> : null}
+      <JobEditSheet job={j} techs={techs.data ?? []} visible={editing} onClose={() => setEditing(false)} />
+      <ConfirmSheet visible={ask !== null} onClose={() => setAsk(null)} danger={ask === 'cancel'}
+        title={ask === 'cancel' ? 'Cancel this job?' : ask === 'back' ? `Move back to ${prevStep[j.status] ?? ''}?` : 'Restore this job?'}
+        confirm={ask === 'cancel' ? 'Cancel job' : ask === 'back' ? 'Move back' : 'Restore'}
+        text={ask === 'cancel' ? 'The technician will no longer see it. You can restore it later.'
+          : ask === 'back' ? `Use this when "${STATUS_LABEL[j.status]}" was tapped by mistake. It is logged.`
+          : 'The job comes back at the step it had reached, for the same technician.'}
+        onConfirm={async () => { const a = ask; setAsk(null); if (a === 'cancel') await cancel(); else if (a === 'back') await back(); else if (a === 'restore') await restore(); }} />
       <DeleteButton table="jobs" id={j.id} what="job" />
       <Sheet visible={reassign} onClose={() => setReassign(false)} title="Change technician" footer={<Button title="Save" onPress={doReassign} loading={busy} disabled={!pick} />}>
         <TechPicker techs={techs.data ?? []} value={pick} onChange={setPick} />

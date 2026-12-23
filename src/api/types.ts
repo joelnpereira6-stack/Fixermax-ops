@@ -8,8 +8,8 @@ export type Profile = {
   active: boolean; must_change_password: boolean; created_at: string;
 };
 export type Attendance = {
-  id: string; user_id: string; day: string; check_in_at: string; check_in_lat: number; check_in_lng: number;
-  check_out_at: string | null; check_out_lat: number | null; check_out_lng: number | null; cash_in_hand_paise: number | null;
+  id: string; user_id: string; day: string; check_in_at: string; check_in_lat: number | null; check_in_lng: number | null;
+  check_out_at: string | null; check_out_lat: number | null; check_out_lng: number | null; cash_in_hand_paise: number | null; checked_in_by?: string | null; checked_out_by?: string | null;
 };
 export type Job = {
   id: string; job_no: number; customer_name: string; customer_phone: string; address: string | null; map_url: string | null;

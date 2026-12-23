@@ -3,6 +3,7 @@ import { Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createJob } from '@/api/jobs';
+import { ContactSearch } from '@/features/jobs/ContactSearch';
 import { listStaff } from '@/api/users';
 import { toAppError } from '@/api/errors';
 import { can } from '@/domain/roles';
@@ -41,6 +42,7 @@ export default function NewJob() {
   const techs = useQuery({ queryKey: ['staff', 'technician'], queryFn: () => listStaff('technician') });
   const [v, setV] = useState({ customer_name: '', customer_phone: '', address: '', map_url: '', ac_brand: '', ac_type: 'Split', ac_tonnage: '1.5', job_type: 'Service', notes: '', technician_id: '', date: istDate(), time: '', photos_required_reached: false, photos_required_complete: true });
   const [errors, setErrors] = useState<JobFormErrors>({});
+  const [leadId, setLeadId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!can(me, 'edit', 'jobs')) return <NoAccess />;
@@ -58,6 +60,7 @@ export default function NewJob() {
         map_url: v.map_url.trim() || null, ac_brand: v.ac_brand.trim() || null, ac_type: v.ac_type || null, ac_tonnage: v.ac_tonnage || null,
         job_type: v.job_type, scheduled_at: toScheduledISO(v.date, v.time), notes: v.notes.trim() || null, technician_id: v.technician_id,
         photos_required_reached: v.photos_required_reached, photos_required_complete: v.photos_required_complete,
+        ...(leadId ? { lead_id: leadId } : {}),
       });
       await qc.invalidateQueries({ queryKey: ['jobs'] });
       toast('Job assigned', 'ok');
@@ -74,6 +77,11 @@ export default function NewJob() {
     <Screen back title="New job" footer={<Button title="Assign job" icon="check" onPress={save} loading={busy} testID="save-job" />}>
       <Card pad={18}>
         <T v="label">Customer</T>
+        <ContactSearch onPick={(c) => {
+          setV((x) => ({ ...x, customer_name: /^unknown$/i.test(c.name) ? '' : c.name, customer_phone: c.phone, address: c.address ?? x.address, map_url: c.map_url ?? x.map_url }));
+          setLeadId(c.kind === 'lead' ? c.id : null);
+        }} />
+        {leadId ? <T v="small">Linked to the lead. It will show as Confirmed.</T> : null}
         <Field label="Customer name" value={v.customer_name} onChangeText={set('customer_name')} error={errors.customer_name} />
         <Field label="Phone" value={v.customer_phone} onChangeText={set('customer_phone')} keyboardType="phone-pad" error={errors.customer_phone} />
         <Field label="Address" value={v.address} onChangeText={set('address')} multiline />

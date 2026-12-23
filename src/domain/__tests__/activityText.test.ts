@@ -55,3 +55,9 @@ test('re-opened day', () => {
   expect(activityText(row({ action: 'reopen_day', actor_id: 'u2', table_name: 'attendance', before: { user_id: 'u1', day: '2026-12-23', cash_in_hand_paise: 50000 }, after: {} }), names))
     .toMatch(/^Joel re-opened .+'s day 2026-12-23 \(cash entered was ₹ 500\)$/);
 });
+
+test('new actions read as sentences', () => {
+  expect(activityText(row({ action: 'office_check_in', actor_id: 'u2', table_name: 'attendance', after: { user_id: 'u1' } }), names)).toBe('Joel checked in Rahul (missed check-in)');
+  expect(activityText(row({ action: 'alert_sent', actor_id: 'u2', table_name: 'user_notices', after: { title: 'Please check in', count: 3 } }), names)).toBe('Joel sent the alert "Please check in" to 3 people');
+  expect(activityText(row({ action: 'job_step_back', actor_id: 'u2', before: { status: 'completed', job_no: 1004 }, after: { status: 'reached_site', job_no: 1004 } }), names)).toBe('Joel undid a step on job #FX-1004: Completed → On site');
+});

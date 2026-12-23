@@ -7,6 +7,8 @@ export type Report = {
   columns: { label: string; right?: boolean }[];
   rows: string[][];
   note?: string;
+  /** Extra tables after the main one, each with its own heading. */
+  sections?: { title: string; columns: { label: string; right?: boolean }[]; rows: string[][] }[];
 };
 
 /** Any data sheet (leads, expenses, attendance, bills…) on the same Fixermax letterhead as the invoice. */
@@ -40,11 +42,13 @@ tbody tr:nth-child(even) td{background:#FAFAF8}
 .note{margin-top:12px;font-size:11.5px;color:#4A4A4A}
 .foot{position:fixed;left:0;right:0;bottom:0;height:24mm;background:#141414;color:#fff;display:flex;align-items:center;gap:14px;padding:0 12.7mm}
 .foot p{margin:0;font-size:11px;color:#E0E0E0}.foot .y{font-family:Saira,sans-serif;font-weight:700;font-size:14px;color:#FFC800;margin-bottom:2px}
+h2{margin:22px 0 0;font-family:Saira,sans-serif;font-style:italic;font-weight:800;font-size:18px}
 </style></head><body><div class="page">
 <div class="h"><div>${badgeSvg('logo', 230, { box: '#141414', text: '#FFFFFF', slash: '#FFC800' })}<p class="slogan">${BUSINESS.slogan}</p></div>
 <div><h1>${esc(r.title.toUpperCase())}</h1><p class="p">${esc(r.period)}</p></div></div>
 <div class="sum">${sum}</div>
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+${(r.sections ?? []).filter((x) => x.rows.length).map((x) => `<h2>${esc(x.title)}</h2><table><thead><tr>${x.columns.map((c) => `<th${c.right ? ' class="r"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${x.rows.map((row) => `<tr>${row.map((v, i) => `<td${x.columns[i]?.right ? ' class="r"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')}
 ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}
 <p class="note">Printed ${esc(printed)} · ${r.rows.length} rows</p>
 <div class="foot">${badgeSvg('mark', 50, { box: '#FFFFFF', text: '#141414', slash: '#FFC800' })}<div><p class="y">${BUSINESS.name}</p><p>${BUSINESS.office} · ${BUSINESS.managedBy} · ${BUSINESS.web}</p><p>Call ${BUSINESS.call} · WhatsApp only ${BUSINESS.whatsapp}</p></div></div>

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -6,6 +7,7 @@ import { listUsers } from '@/api/users';
 import { toAppError } from '@/api/errors';
 import type { ActivityRow } from '@/api/types';
 import { activityText } from '@/domain/activityText';
+import { activityChanges, activityLink } from '@/domain/activityDetails';
 import { can } from '@/domain/roles';
 import { fmtDay, fmtTime, istDate } from '@/lib/dates';
 import { useMe } from '@/session/SessionProvider';
@@ -30,6 +32,7 @@ export default function Activity() {
   const [f, setF] = useState<F>('day');
   const [day, setDay] = useState(istDate());
   const [open, setOpen] = useState<ActivityRow | null>(null);
+  const [code, setCode] = useState(false);
   const people = useQuery({ queryKey: ['users'], queryFn: listUsers, enabled: ok });
   const q = useInfiniteQuery({
     queryKey: ['activity', f, f === 'day' ? day : ''],
@@ -74,12 +77,24 @@ export default function Activity() {
         </Card>
       )}
       {q.hasNextPage ? <Button title="Load more" kind="secondary" size="md" loading={q.isFetchingNextPage} onPress={() => { q.fetchNextPage(); }} /> : null}
-      <Sheet visible={!!open} onClose={() => setOpen(null)} title="Details">
+      <Sheet visible={!!open} onClose={() => { setOpen(null); setCode(false); }} title="What happened">
         {open ? <>
-          <T v="bodyBold">{activityText(open, names)}</T>
-          <T v="small">{fmtDay(open.at)}, {fmtTime(open.at)} · {open.table_name ?? 'app'} · {open.action}</T>
-          {open.before ? <><T v="label">Before</T><T v="small" selectable>{JSON.stringify(open.before, null, 1).slice(0, 1500)}</T></> : null}
-          {open.after ? <><T v="label">After</T><T v="small" selectable>{JSON.stringify(open.after, null, 1).slice(0, 1500)}</T></> : null}
+          <T v="bodyBold" style={{ fontSize: 17 }}>{activityText(open, names)}</T>
+          <T v="small">{fmtDay(open.at)}, {fmtTime(open.at)}</T>
+          {(() => {
+            const lines = activityChanges(open, names);
+            return lines.length ? <View style={{ gap: 4 }}>{lines.map((l, i) => <T key={i}>• {l}</T>)}</View> : null;
+          })()}
+          {(() => {
+            const link = activityLink(open);
+            return link ? <Button title={link.label} icon="chev" onPress={() => { setOpen(null); router.push(link.href); }} testID="activity-open" /> : null;
+          })()}
+          <Button title={code ? 'Hide code' : 'Show code'} kind="secondary" size="md" onPress={() => setCode(!code)} testID="activity-code" />
+          {code ? <>
+            <T v="small">{open.table_name ?? 'app'} · {open.action}{open.row_id ? ` · ${open.row_id}` : ''}</T>
+            {open.before ? <><T v="label">Before</T><T v="small" selectable>{JSON.stringify(open.before, null, 1).slice(0, 1500)}</T></> : null}
+            {open.after ? <><T v="label">After</T><T v="small" selectable>{JSON.stringify(open.after, null, 1).slice(0, 1500)}</T></> : null}
+          </> : null}
         </> : null}
       </Sheet>
     </Screen>

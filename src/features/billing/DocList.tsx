@@ -1,3 +1,5 @@
+import { ExportCustomers } from './ExportCustomers';
+import { useMe } from '@/session/SessionProvider';
 import { useState } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
 import { router } from 'expo-router';
@@ -19,6 +21,7 @@ import { Empty, ErrorBox, Skeleton } from '@/ui/States';
 const PAY = { unpaid: ['Not paid', colors.dangerBg, colors.danger], partly_paid: ['Part paid', colors.warnBg, colors.warnText], paid: ['Paid', colors.successBg, colors.success] } as const;
 
 export function DocList({ kind, title, createdBy, canCreate }: { kind: DocKind; title: string; createdBy?: string; canCreate: boolean }) {
+  const me = useMe();
   const [search, setSearch] = useState('');
   const q = useQuery({ queryKey: ['docs', kind, createdBy, search], queryFn: () => listDocuments({ kind, createdBy, search: search.trim() || undefined }) });
   const total = (q.data ?? []).reduce((s, d) => s + d.total_paise, 0);
@@ -28,6 +31,7 @@ export function DocList({ kind, title, createdBy, canCreate }: { kind: DocKind; 
         <T v="display" accessibilityRole="header">{title}</T>
         {canCreate ? <Button title={kind === 'invoice' ? 'New invoice' : 'New quote'} icon="plus" size="md" onPress={() => router.push(`/bill/new?kind=${kind}`)} /> : null}
       </View>
+      {kind === 'invoice' && me.role === 'main_admin' ? <ExportCustomers /> : null}
       <Field label="Search" value={search} onChangeText={setSearch} placeholder="Customer or number" />
       {q.data?.length ? <T v="small">{q.data.length} shown · {formatINR(total)}</T> : null}
       {q.isLoading ? <><Skeleton h={76} /><Skeleton h={76} /></> : q.error ? <ErrorBox message={toAppError(q.error).message} onRetry={() => q.refetch()} /> : !q.data?.length ? (

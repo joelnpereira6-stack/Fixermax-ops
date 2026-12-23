@@ -48,6 +48,7 @@ export default function BillView() {
   const [techOpen, setTechOpen] = useState(false);
   const techs = useQuery({ queryKey: ['technicians'], queryFn: listTechnicians, enabled: canSend && techOpen });
   const [sheet, setSheet] = useState(false);
+  const [fix, setFix] = useState(false);
   const [mode, setMode] = useState<PaymentMode>('cash');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
@@ -94,11 +95,12 @@ export default function BillView() {
     if (paid === null) { toast('Enter the amount received', 'error'); return; }
     setBusy(true);
     try {
-      const total = d.paid_paise + paid;
-      await updatePayment(d.id, { paid_paise: total, payment_mode: mode, payment_status: total >= d.total_paise ? 'paid' : 'partly_paid' });
+      const total = fix ? paid : d.paid_paise + paid;
+      if (fix && total > d.total_paise) { toast(`More than the bill total (${formatINR(d.total_paise)})`, 'error'); setBusy(false); return; }
+      await updatePayment(d.id, { paid_paise: total, payment_mode: mode, payment_status: total >= d.total_paise ? 'paid' : total > 0 ? 'partly_paid' : 'unpaid' });
       await qc.invalidateQueries({ queryKey: ['docs'] });
       setSheet(false); setAmount('');
-      toast('Payment saved', 'ok');
+      toast(fix ? 'Payment corrected' : 'Payment saved', 'ok');
     } catch (e) {
       toast(toAppError(e).message, 'error');
     } finally {
@@ -117,7 +119,8 @@ export default function BillView() {
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button title="Share PDF" icon="share" kind="secondary" size="md" onPress={share} style={{ flex: 1 }} />
-          {d.kind === 'invoice' && d.payment_status !== 'paid' ? <Button title="Add payment" kind="dark" size="md" onPress={() => { setAmount(String(balance / 100)); setSheet(true); }} style={{ flex: 1 }} /> : null}
+          {d.kind === 'invoice' && d.payment_status !== 'paid' ? <Button title="Add payment" kind="dark" size="md" onPress={() => { setFix(false); setAmount(String(balance / 100)); setSheet(true); }} style={{ flex: 1 }} /> : null}
+          {d.kind === 'invoice' && d.paid_paise > 0 ? <Button title="Change payment" kind="secondary" size="md" onPress={() => { setFix(true); setAmount(String(d.paid_paise / 100)); if (d.payment_mode) setMode(d.payment_mode); setSheet(true); }} style={{ flex: 1 }} testID="fix-payment" /> : null}
         </View>
       </> : undefined}>
       {!canSend ? <Notice icon="lock" tone="info" text="The office sends bills to customers. Your bill is saved and visible to the office." /> : null}
@@ -170,8 +173,9 @@ export default function BillView() {
       </Card>
       <ConfirmSheet visible={del} onClose={() => setDel(false)} title={`Delete ${d.number}?`} confirm="Delete bill" danger onConfirm={remove}
         text="It disappears from lists, totals and the technician's collection. The activity log keeps a full copy with who deleted it and when." />
-      <Sheet visible={sheet} onClose={() => setSheet(false)} title="Add payment" footer={<Button title="Save payment" onPress={savePayment} loading={busy} />}>
-        <Field label="Amount received (₹)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+      <Sheet visible={sheet} onClose={() => setSheet(false)} title={fix ? 'Change payment' : 'Add payment'} footer={<Button title="Save payment" onPress={savePayment} loading={busy} testID="save-payment" />}>
+        {fix ? <T v="muted">Type the total actually received for this bill. Use 0 if nothing was paid.</T> : null}
+        <Field label={fix ? 'Total received (₹)' : 'Amount received (₹)'} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         <Segmented value={mode} onChange={setMode} options={[{ key: 'cash', label: 'Cash' }, { key: 'upi', label: 'UPI' }, { key: 'card', label: 'Card' }, { key: 'bank', label: 'Bank' }]} />
       </Sheet>
     </Screen>

@@ -29,6 +29,7 @@ import type { MapPin } from '@/features/maps/mapHtml';
 import { routeStats, thinPoints } from '@/features/tracking/route';
 import { CATEGORY } from '@/features/expenses/AddExpenseSheet';
 import { ReopenDay } from '@/features/team/ReopenDay';
+import { OfficeAttendance } from '@/features/team/OfficeAttendance';
 
 type Item = { at: string; icon: IconName; title: string; sub?: string; lat?: number | null; lng?: number | null };
 
@@ -53,7 +54,7 @@ export default function StaffDay() {
   const stats = routeStats(route);
 
   const items: Item[] = [];
-  if (a) items.push({ at: a.check_in_at, icon: 'check', title: 'Checked in', lat: a.check_in_lat, lng: a.check_in_lng });
+  if (a) items.push({ at: a.check_in_at, icon: 'check', title: a.checked_in_by ? `Checked in by ${people.data?.find((u) => u.id === a.checked_in_by)?.full_name ?? 'the office'} (missed check-in)` : 'Checked in', lat: a.check_in_lat, lng: a.check_in_lng });
   for (const e of ev.data ?? []) {
     const j = e.jobs;
     items.push({ at: e.at, icon: e.status === 'reached_site' ? 'pin' : e.status === 'completed' ? 'wrench' : 'brief',
@@ -62,11 +63,11 @@ export default function StaffDay() {
   }
   for (const x of exp.data ?? []) items.push({ at: x.created_at, icon: CATEGORY[x.category].icon, title: `${CATEGORY[x.category].label} ${formatINR(x.amount_paise)}`, sub: [x.vendor, x.note].filter(Boolean).join(' · ') || undefined });
   for (const s of stats.stops) items.push({ at: s.from, icon: 'clock', title: `Stayed ${s.minutes} min`, sub: `${fmtTime(s.from)} – ${fmtTime(s.to)}`, lat: s.lat, lng: s.lng });
-  if (a?.check_out_at) items.push({ at: a.check_out_at, icon: 'logout', title: 'Checked out', sub: a.cash_in_hand_paise != null ? `Cash in hand ${formatINR(a.cash_in_hand_paise)}` : undefined, lat: a.check_out_lat, lng: a.check_out_lng });
+  if (a?.check_out_at) items.push({ at: a.check_out_at, icon: 'logout', title: a.checked_out_by ? `Checked out by ${people.data?.find((u) => u.id === a.checked_out_by)?.full_name ?? 'the office'} (missed check-out)` : 'Checked out', sub: a.cash_in_hand_paise != null ? `Cash in hand ${formatINR(a.cash_in_hand_paise)}` : undefined, lat: a.check_out_lat, lng: a.check_out_lng });
   items.sort((x, y) => x.at.localeCompare(y.at));
 
   const pins: MapPin[] = [];
-  if (a) pins.push({ lat: a.check_in_lat, lng: a.check_in_lng, label: 'Check-in', time: fmtTime(a.check_in_at), kind: 'in' });
+  if (a && a.check_in_lat != null && a.check_in_lng != null) pins.push({ lat: a.check_in_lat, lng: a.check_in_lng, label: 'Check-in', time: fmtTime(a.check_in_at), kind: 'in' });
   for (const e of ev.data ?? []) if (e.lat != null && e.lng != null) pins.push({ lat: e.lat, lng: e.lng, label: `${STATUS_LABEL[e.status]}: ${e.jobs?.customer_name ?? ''}`, time: fmtTime(e.at), kind: 'job' });
   for (const s of stats.stops) pins.push({ lat: s.lat, lng: s.lng, label: `Stayed ${s.minutes} min`, time: `${fmtTime(s.from)} – ${fmtTime(s.to)}`, kind: 'stop' });
   if (a?.check_out_at && a.check_out_lat != null && a.check_out_lng != null) pins.push({ lat: a.check_out_lat, lng: a.check_out_lng, label: 'Check-out', time: fmtTime(a.check_out_at), kind: 'out' });
@@ -82,6 +83,7 @@ export default function StaffDay() {
         <>
           {!a ? <Notice icon="cal" text="Did not check in on this day." /> : null}
           {a?.check_out_at ? <ReopenDay a={a} name={person?.full_name ?? 'They'} /> : null}
+          {person && person.role !== 'main_admin' ? <OfficeAttendance userId={id} name={person.full_name} day={day} a={a ?? null} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Mini label="Hours" value={a ? hours(a.check_in_at, a.check_out_at) : '–'} />
             <Mini label="Billed" value={formatINR(s?.collection_paise ?? 0)} />

@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { many, one, run } from './call';
 import type { Job, JobEvent } from './types';
 
-export type JobInput = Pick<Job, 'customer_name' | 'customer_phone' | 'address' | 'map_url' | 'ac_brand' | 'ac_type' | 'ac_tonnage' | 'job_type' | 'scheduled_at' | 'notes' | 'technician_id' | 'photos_required_reached' | 'photos_required_complete'>;
+export type JobInput = Pick<Job, 'customer_name' | 'customer_phone' | 'address' | 'map_url' | 'ac_brand' | 'ac_type' | 'ac_tonnage' | 'job_type' | 'scheduled_at' | 'notes' | 'technician_id' | 'photos_required_reached' | 'photos_required_complete'> & { lead_id?: string | null };
 
 export function listJobs(f: { technicianId?: string; statuses?: JobStatus[]; from?: string; to?: string } = {}) {
   let q = supabase.from('jobs').select('*').is('deleted_at', null).order('scheduled_at', { ascending: true, nullsFirst: false });

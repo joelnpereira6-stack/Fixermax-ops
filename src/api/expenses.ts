@@ -28,3 +28,8 @@ export function listExpenses(f: { from: string; to: string; userId?: string | nu
 }
 
 export const deleteExpense = (id: string) => run(supabase.from('expenses').delete().eq('id', id));
+/** Office (Expenses section): correct an expense. Logged. */
+export const updateExpense = (id: string, patch: Partial<Pick<Expense, 'category' | 'amount_paise' | 'paid_by' | 'vendor' | 'note'>>) =>
+  run(supabase.from('expenses').update(patch).eq('id', id).select('id')).then((r) => {
+    if (!(r as unknown[])?.length) throw new Error('You cannot change this expense');
+  });
