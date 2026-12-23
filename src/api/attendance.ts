@@ -66,3 +66,7 @@ export const monthSummary = (userId: string, anyDayInMonth: string) =>
 export const addAdvance = (a: { user_id: string; amount_paise: number; paid_by: string; note: string | null; day: string }) =>
   run(supabase.from('advances').insert(a));
 export const deleteAdvance = (id: string) => run(supabase.from('advances').delete().eq('id', id));
+
+/** Main admin or a Team manager: undo a check-out made by mistake. Logged. */
+export const reopenDay = (attendanceId: string) =>
+  run(supabase.rpc('reopen_day', { p_attendance: attendanceId }).single<Attendance>());

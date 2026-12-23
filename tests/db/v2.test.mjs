@@ -365,13 +365,15 @@ test('import adds leads and fills empty customer details without overwriting sav
     { name: 'Meera', phone: '9847012346', area: 'Pattom', email: null, map_url: null, address: null, notes: null },
   ];
   const n = (await rows(s.db, `select import_leads($1::jsonb, $2, 'Instagram') as n`, [JSON.stringify(rows_), s.tele1]))[0].n;
-  assert.equal(n, 2);
+  assert.equal(n, 1, 'Anil already has an open lead, so only Meera is added');
   const c = (await rows(s.db, `select email, map_url, address, area from customers where phone='9847012345'`))[0];
   assert.equal(c.email, 'kept@example.com');
   assert.equal(c.map_url, 'https://maps.app.goo.gl/x');
   assert.equal(c.address, 'TC 1/2');
   const leads = await rows(s.db, `select name, source, telecaller_id from leads where source='Instagram' order by name`);
-  assert.deepEqual(leads.map((l) => l.name), ['Anil', 'Meera']);
+  assert.deepEqual(leads.map((l) => l.name), ['Meera']);
+  const again = (await rows(s.db, `select notes from leads where id=$1`, [existing.id]))[0];
+  assert.match(again.notes, /Uploaded again from Instagram/);
   assert.ok(leads.every((l) => l.telecaller_id === s.tele1));
 });
 

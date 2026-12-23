@@ -50,3 +50,8 @@ test('rate list changes read clearly', () => {
     .toBe('Joel changed rate Gas refill: ₹ 3,000 → ₹ 3,500');
   expect(activityText(row({ action: 'delete', actor_id: 'u2', table_name: 'rate_items', before: { name: 'Old item', rate_paise: 50000 } }), names)).toBe('Joel deleted rate Old item (₹ 500)');
 });
+
+test('re-opened day', () => {
+  expect(activityText(row({ action: 'reopen_day', actor_id: 'u2', table_name: 'attendance', before: { user_id: 'u1', day: '2026-12-23', cash_in_hand_paise: 50000 }, after: {} }), names))
+    .toMatch(/^Joel re-opened .+'s day 2026-12-23 \(cash entered was ₹ 500\)$/);
+});

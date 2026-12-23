@@ -69,7 +69,8 @@ export default function ImportLeads() {
       const n = await importLeads(parsed.leads, who || null, source.trim() || null);
       await qc.invalidateQueries({ queryKey: ['leads'] });
       await qc.invalidateQueries({ queryKey: ['customers'] });
-      toast(`${n} leads added`, 'ok');
+      const skipped = parsed.leads.length - n;
+      toast(skipped > 0 ? `${n} leads added · ${skipped} already in leads (noted on them)` : `${n} leads added`, 'ok');
       router.replace('/admin/leads');
     } catch (e) {
       setError(toAppError(e).message);

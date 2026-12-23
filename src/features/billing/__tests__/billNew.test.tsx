@@ -22,6 +22,18 @@ test('adding an item from the rate list and raising qty updates the total', asyn
   expect(await screen.findByTestId('bill-total')).toHaveTextContent('₹ 4,000');
 });
 
+test('the price of a line can be changed on the bill (rate list unchanged)', async () => {
+  await renderScreen(<BillBuilder kind="invoice" />);
+  await fireEvent.press(await screen.findByText('Add from rate list'));
+  await fireEvent.press(await screen.findByText('AC installation charge'));
+  await fireEvent.press(await screen.findByTestId('edit-line-0'));
+  await fireEvent.changeText(screen.getByTestId('line-rate'), '1750');
+  await fireEvent.press(screen.getByTestId('save-line'));
+  expect(await screen.findByTestId('bill-total')).toHaveTextContent('₹ 1,750');
+  await fireEvent.press(screen.getByLabelText('More AC installation charge'));
+  expect(await screen.findByTestId('bill-total')).toHaveTextContent('₹ 3,500');
+});
+
 test('tapping save twice creates one bill', async () => {
   let finish!: (v: unknown) => void;
   D.saveDocument.mockImplementation(() => new Promise((r) => { finish = r; }) as never);

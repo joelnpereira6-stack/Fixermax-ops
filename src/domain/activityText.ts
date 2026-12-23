@@ -19,6 +19,7 @@ export function activityText(r: Row, names: Record<string, string>): string {
     case 'admin_reset_password': return `${who} reset a password`;
     case 'admin_set_active': return `${who} ${a.active ? 'enabled' : 'disabled'} a login`;
     case 'admin_update': return `${who} changed a user's details or access`;
+    case 'reopen_day': return `${who} re-opened ${(b.user_id && names[s(b.user_id)]) || 'a'}${b.user_id && names[s(b.user_id)] ? "'s" : ''} day ${s(b.day)}${b.cash_in_hand_paise != null ? ` (cash entered was ${formatINR(Number(b.cash_in_hand_paise))})` : ''}`;
   }
   const t = r.table_name;
   const removed = r.action === 'update' && !b.deleted_at && !!a.deleted_at;

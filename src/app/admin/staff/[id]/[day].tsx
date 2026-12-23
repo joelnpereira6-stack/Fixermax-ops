@@ -28,6 +28,7 @@ import { RouteMap } from '@/features/maps/RouteMap';
 import type { MapPin } from '@/features/maps/mapHtml';
 import { routeStats, thinPoints } from '@/features/tracking/route';
 import { CATEGORY } from '@/features/expenses/AddExpenseSheet';
+import { ReopenDay } from '@/features/team/ReopenDay';
 
 type Item = { at: string; icon: IconName; title: string; sub?: string; lat?: number | null; lng?: number | null };
 
@@ -80,6 +81,7 @@ export default function StaffDay() {
       {loading ? <Skeleton h={300} /> : err ? <ErrorBox message={toAppError(err).message} onRetry={() => { sum.refetch(); att.refetch(); pts.refetch(); ev.refetch(); }} /> : (
         <>
           {!a ? <Notice icon="cal" text="Did not check in on this day." /> : null}
+          {a?.check_out_at ? <ReopenDay a={a} name={person?.full_name ?? 'They'} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Mini label="Hours" value={a ? hours(a.check_in_at, a.check_out_at) : '–'} />
             <Mini label="Billed" value={formatINR(s?.collection_paise ?? 0)} />

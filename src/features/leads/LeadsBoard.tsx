@@ -30,7 +30,7 @@ export function LeadsBoard({ detailHref, header }: { detailHref: (id: string) =>
   const [tab, setTab] = useState<Tab>('new');
   const [only, setOnly] = useState<LeadMark | null>(null);
   const [calling, setCalling] = useState<Lead | null>(null);
-  const q = useQuery({ queryKey: ['leads', 'all'], queryFn: () => listLeads() });
+  const q = useQuery({ queryKey: ['leads', 'board'], queryFn: () => listLeads() });
   const names = useQuery({ queryKey: ['staff-names'], queryFn: staffNames, staleTime: 10 * 60_000 });
   useLive(['leads'], [['leads']]);
   const all = q.data ?? [];

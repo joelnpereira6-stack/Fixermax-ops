@@ -82,6 +82,7 @@ export function BillBuilder({ kind, jobId, editId, leadId }: { kind: DocKind; jo
     }));
   }, [existing.data, d.prefilled, setD]);
   const [picker, setPicker] = useState(false);
+  const [edit, setEdit] = useState<{ i: number; description: string; rate: string } | null>(null);
   const [custom, setCustom] = useState<{ open: boolean; description: string; unit: string; rate: string; qty: string }>({ open: false, description: '', unit: '', rate: '', qty: '1' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -197,10 +198,11 @@ export function BillBuilder({ kind, jobId, editId, leadId }: { kind: DocKind; jo
         <T v="label">Items</T>
         {d.lines.map((l, i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-            <View style={{ flex: 1, gap: 2 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Change price of ${l.description}, now ${formatINR(l.ratePaise)}`} testID={`edit-line-${i}`}
+              onPress={() => setEdit({ i, description: l.description, rate: String(l.ratePaise / 100) })} style={{ flex: 1, gap: 2 }}>
               <T v="bodyBold">{l.description}</T>
-              <T v="small">{formatINR(l.ratePaise)} {l.unit ? `· ${l.unit.toLowerCase()}` : ''}</T>
-            </View>
+              <T v="small">{formatINR(l.ratePaise)} {l.unit ? `· ${l.unit.toLowerCase()}` : ''} · <T v="small" style={{ textDecorationLine: 'underline' }}>change price</T></T>
+            </Pressable>
             <Stepper label={l.description} value={l.qty} onChange={(q) => setLine(i, { qty: q })} />
             <T v="bodyBold" style={{ width: 78, textAlign: 'right' }}>{formatINR(lineAmount(l))}</T>
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${l.description}`} hitSlop={8} onPress={() => setD((x) => ({ ...x, lines: x.lines.filter((_, j) => j !== i) }))}>
@@ -257,6 +259,20 @@ export function BillBuilder({ kind, jobId, editId, leadId }: { kind: DocKind; jo
             <T v="bodyBold">{formatINR(r.rate_paise)}</T>
           </Pressable>
         ))}
+      </Sheet>
+      <Sheet visible={!!edit} onClose={() => setEdit(null)} title="Change price"
+        footer={<Button title="Save" testID="save-line" onPress={() => {
+          if (!edit) return;
+          const rate = rupeesToPaise(edit.rate);
+          if (!edit.description.trim() || rate === null) { toast('Fill in the item and price', 'error'); return; }
+          setLine(edit.i, { description: edit.description.trim(), ratePaise: rate });
+          setEdit(null);
+        }} />}>
+        {edit ? <>
+          <T v="muted">Changes the price on this bill only. The rate list stays the same.</T>
+          <Field label="Item" value={edit.description} onChangeText={(v) => setEdit({ ...edit, description: v })} />
+          <Field label="Price (₹)" value={edit.rate} keyboardType="decimal-pad" onChangeText={(v) => setEdit({ ...edit, rate: v })} testID="line-rate" />
+        </> : null}
       </Sheet>
       <Sheet visible={custom.open} onClose={() => setCustom((c) => ({ ...c, open: false }))} title="Other item"
         footer={<Button title="Add item" onPress={() => {
