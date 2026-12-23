@@ -4,6 +4,7 @@ import { AppShell, type NavItem } from '@/ui/AppShell';
 
 const ITEMS: NavItem[] = [
   { href: '/calls', label: 'Leads', icon: 'list' },
+  { href: '/calls/bills', label: 'Bills', icon: 'receipt' },
   { href: '/calls/profile', label: 'Profile', icon: 'user' },
 ];
 
