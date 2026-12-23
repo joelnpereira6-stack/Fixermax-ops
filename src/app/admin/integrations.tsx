@@ -64,7 +64,7 @@ export default function Integrations() {
         <Field label={`App ID${s?.meta.app_id ? ` (saved: ${s.meta.app_id})` : ''}`} value={f.meta_app_id} onChangeText={set('meta_app_id')} keyboardType="number-pad" />
         <Field label={`App secret${s?.meta.has_secret ? ' (saved, hidden)' : ''}`} value={f.meta_app_secret} onChangeText={set('meta_app_secret')} autoCapitalize="none" secureTextEntry />
         <Field label={`Facebook Page ID${s?.meta.page_id ? ` (saved: ${s.meta.page_id})` : ''}`} value={f.meta_page_id} onChangeText={set('meta_page_id')} keyboardType="number-pad" />
-        <Field label={`Access token${s?.meta.has_token ? ' (saved, hidden)' : ''}`} value={f.meta_token} onChangeText={set('meta_token')} autoCapitalize="none" multiline secureTextEntry />
+        <Field label={`Access token${s?.meta.has_token ? ' (saved, hidden)' : ''}`} value={f.meta_token} onChangeText={set('meta_token')} autoCapitalize="none" secureTextEntry />
         <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
           <Button title="Save" icon="check" size="md" onPress={save} loading={busy === 'save'} style={{ flexGrow: 1 }} />
           <Button title="Connect page" icon="refresh" kind="dark" size="md" disabled={!metaReady} loading={busy === 'connect'} style={{ flexGrow: 1 }}
