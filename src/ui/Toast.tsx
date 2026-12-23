@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius } from '@/theme/tokens';
 import { T } from './Text';
@@ -8,17 +8,22 @@ type Tone = 'ok' | 'error' | 'info';
 const Ctx = createContext<(msg: string, tone?: Tone) => void>(() => undefined);
 export const useToast = () => useContext(Ctx);
 
+const HIDE_EASING = Easing.linear;
+
 export function ToastHost({ children }: { children: React.ReactNode }) {
   const [msg, setMsg] = useState<{ text: string; tone: Tone } | null>(null);
   const y = useRef(new Animated.Value(-120)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; if (timer.current) clearTimeout(timer.current); }; }, []);
   const show = useCallback((text: string, tone: Tone = 'info') => {
+    if (!alive.current) return;
     setMsg({ text, tone });
     if (timer.current) clearTimeout(timer.current);
     Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
-    timer.current = setTimeout(() => Animated.timing(y, { toValue: -120, duration: 220, useNativeDriver: true }).start(), 3200);
+    const hide = Animated.timing(y, { toValue: -120, duration: 220, easing: HIDE_EASING, useNativeDriver: true });
+    timer.current = setTimeout(() => { if (alive.current) hide.start(); }, 3200);
   }, [y]);
   const bg = msg?.tone === 'error' ? colors.danger : msg?.tone === 'ok' ? colors.black : colors.black;
   return (

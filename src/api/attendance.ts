@@ -20,8 +20,21 @@ export function todayIST(now = new Date()): string {
   return ist.toISOString().slice(0, 10);
 }
 
-export const myAttendanceToday = (userId: string) =>
-  run(supabase.from('attendance').select('*').eq('user_id', userId).eq('day', todayIST()).maybeSingle<Attendance>());
+/** Today's record. Before 6:00 AM a still-open record from yesterday counts (late-night work), matching check_out. */
+export function pickAttendance(rows: Attendance[], now = new Date()): Attendance | null {
+  const today = todayIST(now);
+  const yesterday = todayIST(new Date(now.getTime() - 86400000));
+  const t = rows.find((r) => r.day === today);
+  if (t) return t;
+  const istHour = new Date(now.getTime() + 330 * 60000).getUTCHours();
+  return rows.find((r) => r.day === yesterday && !r.check_out_at && istHour < 6) ?? null;
+}
+
+export async function myAttendanceToday(userId: string, now = new Date()) {
+  const days = [todayIST(new Date(now.getTime() - 86400000)), todayIST(now)];
+  const rows = (await run(supabase.from('attendance').select('*').eq('user_id', userId).in('day', days))) as Attendance[];
+  return pickAttendance(rows ?? [], now);
+}
 
 export type TeamRow = Profile & { attendance: Attendance | null };
 export async function teamToday(): Promise<TeamRow[]> {

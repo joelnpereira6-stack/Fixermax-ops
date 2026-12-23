@@ -36,4 +36,5 @@ test('tapping save twice creates one bill', async () => {
   finish({ id: 'd1', number: 'FXM-0001', kind: 'invoice', customer_name: 'Omega', lines: [], doc_date: '2026-12-22', discount_paise: 0, gst_percent: null });
   await Promise.all([a, b]);
   expect(D.saveDocument).toHaveBeenCalledTimes(1);
+  await screen.unmount();
 });

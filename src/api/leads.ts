@@ -13,8 +13,11 @@ export const addLeads = (rows: { name: string; phone: string; area?: string | nu
   many(supabase.from('leads').insert(rows).select('*').returns<Lead[]>());
 export const assignLead = (id: string, telecallerId: string | null) =>
   one(supabase.from('leads').update({ telecaller_id: telecallerId }).eq('id', id).select('*').single<Lead>());
-export const recordCall = (leadId: string, outcome: LeadOutcome, note: string | null, followUp: string | null) =>
-  one(supabase.rpc('record_call', { p_lead: leadId, p_outcome: outcome, p_note: note, p_follow_up: followUp }).single<Lead>());
+export const recordCall = (leadId: string, outcome: LeadOutcome, note: string | null, followUp: string | null, tags: string[] = []) =>
+  one(supabase.rpc('record_call', { p_lead: leadId, p_outcome: outcome, p_note: note, p_follow_up: followUp, p_tags: tags }).single<Lead>());
+/** Sets the real name on the lead and its customer. */
+export const setLeadName = (leadId: string, name: string) =>
+  one(supabase.rpc('set_lead_name', { p_lead: leadId, p_name: name }).single<Lead>());
 export const leadCalls = (leadId: string) =>
   many(supabase.from('lead_calls').select('*').eq('lead_id', leadId).order('at', { ascending: false }).returns<LeadCall[]>());
 export const convertLead = (leadId: string, technicianId: string | null, scheduledAt: string | null) =>
@@ -33,3 +36,5 @@ export const leadsBetween = (from: string, to: string) =>
 export const markCalled = (leadId: string) => run(supabase.rpc('mark_called', { p_lead: leadId }));
 /** Active technicians (id + name), for booking a job. Works for telecallers too. */
 export const listTechnicians = () => run(supabase.rpc('list_technicians')) as Promise<{ id: string; full_name: string }[]>;
+/** id → name of office staff and telecallers, to show who called a lead. */
+export const staffNames = () => run(supabase.rpc('staff_names')) as Promise<{ id: string; full_name: string }[]>;

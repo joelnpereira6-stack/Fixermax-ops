@@ -163,10 +163,12 @@ test('telecaller fills customer details on their own lead; details carry to the 
   assert.equal(job.customer_id, l.customer_id);
 });
 
-test('unknown fields are ignored and a telecaller cannot edit a customer that is not theirs', async () => {
+test('unknown fields are ignored and a telecaller cannot edit a customer with no lead', async () => {
   const s = await setup();
   const mine = await addLead(s.db, { tele: s.tele1 });
-  const other = await addLead(s.db, { phone: '9000000000' });
+  await asSuper(s.db);
+  const other = (await rows(s.db, `insert into customers(name, phone) values ('Job only', '9000000000') returning id`))[0];
+  other.customer_id = other.id;
   await as(s.db, s.tele1);
   await s.db.query(`select update_customer($1, '{"phone":"1111111111","email":"a@b.c"}'::jsonb)`, [mine.customer_id]);
   await as(s.db, s.admin);

@@ -64,10 +64,9 @@ export default function ImportLeads() {
   const save = async () => {
     setError(null);
     if (!parsed.leads.length) { setError(how === 'file' ? 'Choose a file with phone numbers' : 'Paste at least one lead with a phone number'); return; }
-    if (!who) { setError('Choose who will call these leads'); return; }
     setBusy(true);
     try {
-      const n = await importLeads(parsed.leads, who, source.trim() || null);
+      const n = await importLeads(parsed.leads, who || null, source.trim() || null);
       await qc.invalidateQueries({ queryKey: ['leads'] });
       await qc.invalidateQueries({ queryKey: ['customers'] });
       toast(`${n} leads added`, 'ok');
@@ -116,18 +115,27 @@ export default function ImportLeads() {
       ) : null}
       <Field label="Source (optional)" value={source} onChangeText={setSource} placeholder="e.g. Instagram ad, JustDial" />
       <Card pad={18}>
-        <T v="bodyBold" style={{ fontSize: 14 }}>Telecaller</T>
+        <T v="bodyBold" style={{ fontSize: 14 }}>Telecaller (optional)</T>
+        <T v="small">Leads are shared: every telecaller, the admin and managers see and can call them. Pick someone only if one person should own these.</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {(() => {
+            const on = who === '';
+            return (
+              <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setWho('')} testID="who-shared"
+                style={{ height: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? colors.black : colors.white, borderWidth: 1.5, borderColor: on ? colors.black : colors.line }}>
+                <T style={{ fontFamily: fonts.bodyMedium, color: on ? colors.white : colors.black }}>Everyone (shared)</T>
+              </Pressable>
+            );
+          })()}
           {(callers.data ?? []).map((c) => {
             const on = c.id === who;
             return (
-              <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setWho(c.id)}
+              <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setWho(on ? '' : c.id)}
                 style={{ height: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? colors.black : colors.white, borderWidth: 1.5, borderColor: on ? colors.black : colors.line }}>
                 <T style={{ fontFamily: fonts.bodyMedium, color: on ? colors.white : colors.black }}>{c.full_name}</T>
               </Pressable>
             );
           })}
-          {!callers.data?.length ? <T v="small">No telecallers yet. Add one in Users.</T> : null}
         </View>
       </Card>
       {error ? <ErrorBox message={error} /> : null}

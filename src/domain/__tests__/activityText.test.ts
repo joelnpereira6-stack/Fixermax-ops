@@ -15,7 +15,7 @@ test('bills, leads, check-ins, deletes and logins', () => {
   expect(activityText(row({ action: 'insert', table_name: 'documents', after: { kind: 'invoice', number: 'FXM-0041', customer_name: 'Omega', total_paise: 1408000 } }), names))
     .toBe('Rahul made invoice FXM-0041 for Omega · ₹ 14,080');
   expect(activityText(row({ action: 'insert', table_name: 'leads', actor_id: 'u2', after: { name: 'Anil Kumar' } }), names)).toBe('Joel added lead Anil Kumar');
-  expect(activityText(row({ action: 'insert', table_name: 'lead_calls', after: { outcome: 'rescheduled', follow_up_on: '2026-12-23' } }), names)).toBe('Rahul logged a call: Reschedule (2026-12-23)');
+  expect(activityText(row({ action: 'insert', table_name: 'lead_calls', after: { outcome: 'rescheduled', follow_up_on: '2026-12-23' } }), names)).toBe('Rahul logged a call: Call later (2026-12-23)');
   expect(activityText(row({ action: 'insert', table_name: 'attendance' }), names)).toBe('Rahul checked in');
   expect(activityText(row({ table_name: 'attendance', before: { check_out_at: null }, after: { check_out_at: '2026-12-22T12:00:00Z' } }), names)).toBe('Rahul checked out');
   expect(activityText(row({ action: 'delete', actor_id: 'u2', table_name: 'leads', before: { name: 'Test entry' } }), names)).toBe('Joel deleted lead Test entry');

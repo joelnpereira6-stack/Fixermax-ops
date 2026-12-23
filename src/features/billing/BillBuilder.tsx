@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRates } from '@/api/rates';
 import { getJob, getMyJob } from '@/api/jobs';
 import { getDocument, saveDocument, updateDocument } from '@/api/documents';
-import { listTechnicians } from '@/api/leads';
+import { getLead, listTechnicians } from '@/api/leads';
+import { getCustomer } from '@/api/customers';
 import { toAppError } from '@/api/errors';
 import type { PaymentMode, PaymentStatus } from '@/api/types';
 import { lineAmount, totals, type DocKind, type Line } from '@/domain/billing';
@@ -61,12 +62,12 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
-export function BillBuilder({ kind, jobId, editId }: { kind: DocKind; jobId?: string; editId?: string }) {
+export function BillBuilder({ kind, jobId, editId, leadId }: { kind: DocKind; jobId?: string; editId?: string; leadId?: string }) {
   const me = useMe();
   const { onError } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const [d, setD, clear] = useDraft<Draft>(editId ? `bill:edit:${editId}` : `bill:${kind}:${jobId ?? 'new'}`, useMemo(blank, []));
+  const [d, setD, clear] = useDraft<Draft>(editId ? `bill:edit:${editId}` : `bill:${kind}:${jobId ?? (leadId ? `lead:${leadId}` : 'new')}`, useMemo(blank, []));
   const office = me.role === 'main_admin' || me.role === 'manager';
   const techs = useQuery({ queryKey: ['technicians'], queryFn: listTechnicians, enabled: office });
   const existing = useQuery({ queryKey: ['docs', editId], queryFn: () => getDocument(editId!), enabled: !!editId });
@@ -87,6 +88,18 @@ export function BillBuilder({ kind, jobId, editId }: { kind: DocKind; jobId?: st
   const rates = useQuery({ queryKey: ['rates'], queryFn: () => listRates() });
   const job = useQuery({ queryKey: ['job', jobId], queryFn: () => (me.role === 'technician' ? getMyJob(jobId!) : getJob(jobId!)), enabled: !!jobId });
 
+  const fromLead = useQuery({
+    queryKey: ['bill-lead', leadId], enabled: !!leadId && !jobId,
+    queryFn: async () => {
+      const l = await getLead(leadId!);
+      const c = l.customer_id ? await getCustomer(l.customer_id).catch(() => null) : null;
+      return { name: c?.name && !/^unknown$/i.test(c.name) ? c.name : l.name, phone: l.phone, address: [c?.address, c?.area ?? l.area].filter(Boolean).join(', ') };
+    },
+  });
+  useEffect(() => {
+    const c = fromLead.data;
+    if (c && !d.prefilled) setD((x) => ({ ...x, prefilled: true, customer: { name: /^unknown$/i.test(c.name) ? '' : c.name, phone: c.phone, address: c.address } }));
+  }, [fromLead.data, d.prefilled, setD]);
   useEffect(() => {
     const j = job.data;
     if (j && !d.prefilled) setD((x) => ({ ...x, prefilled: true, customer: { name: j.customer_name, phone: j.customer_phone, address: j.address ?? '' } }));

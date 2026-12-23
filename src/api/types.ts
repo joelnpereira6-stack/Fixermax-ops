@@ -37,8 +37,9 @@ export type Lead = {
   telecaller_id: string | null; status: 'new' | 'follow_up' | 'converted' | 'closed'; follow_up_on: string | null;
   last_called_at: string | null; converted_job_id: string | null; created_at: string; customer_id: string | null;
   received_at: string; meta_lead_id: string | null; meta_form: string | null; meta_ad: string | null; meta_campaign: string | null;
+  last_called_by: string | null; last_outcome: LeadOutcome | null; last_tags: string[];
 };
-export type LeadCall = { id: string; lead_id: string; by_user: string; at: string; outcome: LeadOutcome; note: string | null; follow_up_on: string | null };
+export type LeadCall = { id: string; lead_id: string; by_user: string; at: string; outcome: LeadOutcome; note: string | null; follow_up_on: string | null; tags?: string[] };
 export type ActivityRow = {
   id: number; at: string; actor_id: string | null; action: string; table_name: string | null; row_id: string | null;
   before: Record<string, unknown> | null; after: Record<string, unknown> | null;

@@ -85,12 +85,12 @@ test('only the server can add Meta leads; signed-in users cannot', async () => {
   }
 });
 
-test('telecaller sees only their own Meta leads; admin and Leads managers see all', async () => {
+test('Meta leads are shared: telecallers, admin and Leads managers all see them', async () => {
   const s = await setup();
   await ingest(s.db, lead('m1'));
   await ingest(s.db, lead('m2', { fields: { full_name: 'B', phone_number: '9847012300' } }));
   await as(s.db, s.t1);
-  assert.equal((await rows(s.db, 'select id from leads')).length, 1);
+  assert.equal((await rows(s.db, 'select id from leads')).length, 2);
   await as(s.db, s.mgr);
   assert.equal((await rows(s.db, 'select id from leads')).length, 2);
   await as(s.db, s.admin);

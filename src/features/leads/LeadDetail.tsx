@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { convertLead, getLead, leadCalls, markCalled } from '@/api/leads';
+import { convertLead, getLead, leadCalls, markCalled, staffNames } from '@/api/leads';
 import { listStaff } from '@/api/users';
 import { toAppError } from '@/api/errors';
-import { OUTCOME_LABEL } from '@/domain/leads';
+import { leadMark, MARK, OUTCOME_LABEL } from '@/domain/leads';
+import { Pill } from '@/ui/Pill';
 import { fmtDay, fmtTime } from '@/lib/dates';
 import { colors } from '@/theme/tokens';
 import { Screen } from '@/ui/Screen';
@@ -31,6 +32,8 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
   const calls = useQuery({ queryKey: ['leads', 'calls', id], queryFn: () => leadCalls(id) });
   const techs = useQuery({ queryKey: ['staff', 'technician'], queryFn: () => listStaff('technician'), enabled: canConvert });
   const me = useMe();
+  const names = useQuery({ queryKey: ['staff-names'], queryFn: staffNames, staleTime: 10 * 60_000 });
+  const who = (id: string) => (id === me.id ? 'You' : names.data?.find((n) => n.id === id)?.full_name ?? '');
   const [outcome, setOutcome] = useState(false);
   const [details, setDetails] = useState(false);
   const cust = useQuery({ queryKey: ['customer', 'row', lead.data?.customer_id], queryFn: () => getCustomer(lead.data!.customer_id!), enabled: !!lead.data?.customer_id });
@@ -57,12 +60,18 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
   return (
     <Screen back title={l.name}
       footer={<>
-        {open ? <Button title="Call now" icon="phone" onPress={() => { markCalled(l.id).catch(() => undefined); Linking.openURL(`tel:${l.phone}`); setOutcome(true); }} /> : null}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button title="Make bill" icon="receipt" kind="secondary" onPress={() => router.push(`/bill/new?lead=${l.id}`)} style={{ flex: 1 }} testID="lead-bill" />
+          {open ? <Button title="Call now" icon="phone" onPress={() => { markCalled(l.id).then(() => qc.invalidateQueries({ queryKey: ['leads'] })).catch(() => undefined); Linking.openURL(`tel:${l.phone}`); setOutcome(true); }} style={{ flex: 1 }} /> : null}
+        </View>
         {canConvert && l.status === 'converted' && !l.converted_job_id ? <Button title="Create job" icon="brief" kind="dark" onPress={() => setConvert(true)} /> : null}
         {l.converted_job_id && canConvert ? <Button title="Open job" icon="brief" kind="dark" onPress={() => router.push(`/admin/jobs/${l.converted_job_id}`)} /> : null}
       </>}>
       <Card pad={18}>
-        <T v="title">{l.name}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <T v="title" style={{ flex: 1 }}>{l.name}</T>
+          <Pill text={MARK[leadMark(l)].label} bg={MARK[leadMark(l)].bg} fg={MARK[leadMark(l)].fg} />
+        </View>
         <T v="muted">{l.phone}{l.area ? ` · ${l.area}` : ''}</T>
         {l.notes ? <T>{l.notes}</T> : null}
         {l.source ? <T v="small">Source: {l.source}</T> : null}
@@ -90,12 +99,13 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
         {calls.isLoading ? <Skeleton h={60} /> : !calls.data?.length ? <T v="muted">Not called yet</T> : calls.data.map((c) => (
           <View key={c.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 2 }}>
             <T v="bodyBold">{OUTCOME_LABEL[c.outcome]}{c.follow_up_on ? ` · call on ${fmtDay(c.follow_up_on + 'T06:00:00Z')}` : ''}</T>
-            <T v="small">{fmtDay(c.at)}, {fmtTime(c.at)}{c.note ? ` · ${c.note}` : ''}</T>
+            <T v="small">{fmtDay(c.at)}, {fmtTime(c.at)}{who(c.by_user) ? ` · ${who(c.by_user)}` : ''}{c.note ? ` · ${c.note}` : ''}</T>
+            {c.tags?.length ? <T v="small">{c.tags.join(' · ')}</T> : null}
           </View>
         ))}
       </Card>
       <DeleteButton table="leads" id={l.id} what="lead" />
-      <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async (o) => { setOutcome(false); toast(o.booked ? 'Job booked and sent to the technician' : 'Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); if (cust.data) setDetails(true); }} />
+      <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async (o) => { setOutcome(false); toast(o.booked ? 'Job booked and sent to the technician' : 'Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); await qc.invalidateQueries({ queryKey: ['customer'] }); if (o.bill) router.push(`/bill/new?lead=${l.id}`); else if (cust.data) setDetails(true); }} />
       {cust.data ? <CustomerEditSheet customer={cust.data} visible={details} onClose={() => setDetails(false)} /> : null}
       <Sheet visible={convert} onClose={() => setConvert(false)} title="Create job" footer={<Button title="Create job" onPress={doConvert} loading={busy} />}>
         <T v="muted">Name, phone and area come from the lead. You can add the date and AC details on the job.</T>

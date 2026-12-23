@@ -51,12 +51,12 @@ test('main admin can delete', async () => {
   assert.equal(del.affectedRows, 1);
 });
 
-test('telecaller sees only their own leads', async () => {
+test('telecallers share all leads, assigned or not', async () => {
   const s = await setup();
   await asSuper(s.db);
   await s.db.query(`insert into leads(name, phone, telecaller_id) values ('A','9847000001',$1),('B','9847000002',$2)`, [s.tele1, s.tele2]);
   await as(s.db, s.tele1);
-  assert.deepEqual((await rows(s.db, 'select name from leads')).map((x) => x.name), ['A']);
+  assert.deepEqual((await rows(s.db, 'select name from leads order by name')).map((x) => x.name), ['A', 'B']);
 });
 
 test('checking in twice the same day keeps one record', async () => {
