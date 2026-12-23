@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRates } from '@/api/rates';
 import { getJob, getMyJob } from '@/api/jobs';
-import { saveDocument } from '@/api/documents';
+import { getDocument, saveDocument, updateDocument } from '@/api/documents';
+import { listTechnicians } from '@/api/leads';
 import { toAppError } from '@/api/errors';
 import type { PaymentMode, PaymentStatus } from '@/api/types';
 import { lineAmount, totals, type DocKind, type Line } from '@/domain/billing';
@@ -34,6 +35,8 @@ type Draft = {
   customer: { name: string; phone: string; address: string };
   lines: Line[]; discount: string; gst: boolean; gstPercent: string; notes: string; validUntil: string;
   payStatus: PaymentStatus; payMode: PaymentMode | null; paid: string;
+  /** undefined = not chosen yet (use the job's technician) */
+  techId?: string | null;
 };
 const plusDays = (n: number) => istDate(new Date(Date.now() + n * 86400000));
 const blank = (): Draft => ({
@@ -58,12 +61,25 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
-export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) {
+export function BillBuilder({ kind, jobId, editId }: { kind: DocKind; jobId?: string; editId?: string }) {
   const me = useMe();
   const { onError } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const [d, setD, clear] = useDraft<Draft>(`bill:${kind}:${jobId ?? 'new'}`, useMemo(blank, []));
+  const [d, setD, clear] = useDraft<Draft>(editId ? `bill:edit:${editId}` : `bill:${kind}:${jobId ?? 'new'}`, useMemo(blank, []));
+  const office = me.role === 'main_admin' || me.role === 'manager';
+  const techs = useQuery({ queryKey: ['technicians'], queryFn: listTechnicians, enabled: office });
+  const existing = useQuery({ queryKey: ['docs', editId], queryFn: () => getDocument(editId!), enabled: !!editId });
+  useEffect(() => {
+    const e = existing.data;
+    if (!e || d.prefilled) return;
+    setD((x) => ({
+      ...x, prefilled: true, customer: { name: e.customer_name, phone: e.customer_phone ?? '', address: e.customer_address ?? '' },
+      lines: e.lines, discount: e.discount_paise ? String(e.discount_paise / 100) : '', gst: e.gst_percent != null, gstPercent: String(e.gst_percent ?? 18),
+      notes: e.notes ?? '', validUntil: e.valid_until ?? '', payStatus: e.payment_status, payMode: e.payment_mode, paid: e.paid_paise ? String(e.paid_paise / 100) : '',
+      techId: e.technician_id ?? null,
+    }));
+  }, [existing.data, d.prefilled, setD]);
   const [picker, setPicker] = useState(false);
   const [custom, setCustom] = useState<{ open: boolean; description: string; unit: string; rate: string; qty: string }>({ open: false, description: '', unit: '', rate: '', qty: '1' });
   const [busy, setBusy] = useState(false);
@@ -91,20 +107,23 @@ export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) 
     setBusy(true);
     try {
       const paid = d.payStatus === 'paid' ? t.total : d.payStatus === 'partly_paid' ? rupeesToPaise(d.paid) ?? 0 : 0;
-      const doc = await saveDocument({
-        kind, job_id: jobId ?? null, client_key: d.clientKey,
+      const fields = {
         customer_name: d.customer.name.trim(), customer_phone: d.customer.phone.trim() || null, customer_address: d.customer.address.trim() || null,
         lines: d.lines, discount_paise: rupeesToPaise(d.discount) ?? 0, gst_percent: d.gst ? Number(d.gstPercent) || 0 : null,
         notes: d.notes.trim() || null, valid_until: kind === 'quotation' ? d.validUntil : null,
         payment_status: kind === 'invoice' ? d.payStatus : 'unpaid', payment_mode: kind === 'invoice' ? d.payMode : null, paid_paise: kind === 'invoice' ? paid : 0,
-      });
+        ...(office && d.techId !== undefined ? { technician_id: d.techId } : {}),
+      } as const;
+      const doc = editId ? await updateDocument(editId, fields) : await saveDocument({ kind, job_id: jobId ?? null, client_key: d.clientKey, ...fields });
       clear();
-      await Promise.all([qc.invalidateQueries({ queryKey: ['docs'] }), qc.invalidateQueries({ queryKey: ['jobs'] }), jobId ? qc.invalidateQueries({ queryKey: ['job', jobId] }) : null]);
-      try {
-        await exportPdf(documentHtml(pdfFromDoc(doc)), `${doc.number} ${doc.customer_name}`);
-      } catch {
-        toast('Saved. Tap Share PDF to try sharing again.', 'info');
+      if (editId) {
+        await qc.invalidateQueries({ queryKey: ['docs'] });
+        toast('Bill updated', 'ok');
+        router.back();
+        return;
       }
+      await Promise.all([qc.invalidateQueries({ queryKey: ['docs'] }), qc.invalidateQueries({ queryKey: ['jobs'] }), jobId ? qc.invalidateQueries({ queryKey: ['job', jobId] }) : null]);
+      toast(office ? 'Bill saved. Send it with WhatsApp below.' : 'Bill saved. The office will send it to the customer.', 'ok');
       router.replace(`/bill/${doc.id}`);
     } catch (e) {
       const err = toAppError(e);
@@ -119,10 +138,10 @@ export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) 
     customer: d.customer, lines: d.lines, discountPaise: rupeesToPaise(d.discount) ?? 0, gstPercent: d.gst ? Number(d.gstPercent) || 0 : null, notes: d.notes,
   }), 'Preview');
 
-  if (jobId && job.isLoading) return <Screen back title="New invoice"><Skeleton h={90} /><Skeleton h={240} /></Screen>;
+  if ((jobId && job.isLoading) || (editId && !d.prefilled)) return <Screen back title={editId ? 'Edit bill' : 'New invoice'}><Skeleton h={90} /><Skeleton h={240} /></Screen>;
 
   return (
-    <Screen back title={kind === 'invoice' ? 'New invoice' : 'New quotation'}
+    <Screen back title={editId ? 'Edit bill' : kind === 'invoice' ? 'New invoice' : 'New quotation'}
       footer={
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -131,7 +150,7 @@ export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) 
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button title="Preview" icon="file" kind="secondary" onPress={preview} disabled={!d.lines.length} style={{ flex: 1 }} />
-            <Button title="Save & share PDF" icon="share" onPress={save} loading={busy} testID="save-bill" style={{ flex: 1.6 }} />
+            <Button title={editId ? 'Save changes' : kind === 'invoice' ? 'Save bill' : 'Save quote'} icon="check" onPress={save} loading={busy} testID="save-bill" style={{ flex: 1.6 }} />
           </View>
         </View>
       }>
@@ -141,6 +160,25 @@ export function BillBuilder({ kind, jobId }: { kind: DocKind; jobId?: string }) 
         <Field label="Phone" value={d.customer.phone} keyboardType="phone-pad" onChangeText={(v) => setD((x) => ({ ...x, customer: { ...x.customer, phone: v } }))} />
         <Field label="Address" value={d.customer.address} onChangeText={(v) => setD((x) => ({ ...x, customer: { ...x.customer, address: v } }))} />
       </Card>
+
+      {office && kind === 'invoice' ? (
+        <Card pad={18}>
+          <T v="label">Work done by</T>
+          <T v="small">The bill counts for this technician's collection and incentive on the bill date.</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[{ id: null as string | null, full_name: 'No technician' }, ...(techs.data ?? [])].map((t) => {
+              const chosen = d.techId === undefined ? job.data?.technician_id ?? null : d.techId;
+              const on = chosen === t.id;
+              return (
+                <Pressable key={t.id ?? 'none'} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setD((x) => ({ ...x, techId: t.id }))}
+                  style={{ height: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? colors.black : colors.bg }}>
+                  <T style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: on ? colors.white : colors.black }}>{t.full_name}</T>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+      ) : null}
 
       <Card pad={18} style={{ gap: 6 }}>
         <T v="label">Items</T>

@@ -24,3 +24,14 @@ test('wide tables print in landscape', () => {
 test('empty report says so', () => {
   expect(reportHtml({ ...base, rows: [] })).toContain('Nothing to show for this period');
 });
+
+import { documentHtml } from '../documentHtml';
+test('every bill shows its number, customer, date, who did the work and who made it', () => {
+  const html = documentHtml({ kind: 'invoice', number: 'FXM-0007', date: '2026-12-23', customer: { name: 'APG Residency' }, lines: [{ description: 'AC service', qty: 1, ratePaise: 150000, unit: 'Per AC' }] as never,
+    discountPaise: 0, gstPercent: null, technician: 'Rahul', billedBy: { name: 'Divya', role: 'telecaller', at: '2026-12-23T10:35:00Z' } });
+  expect(html).toContain('FXM-0007');
+  expect(html).toContain('APG Residency');
+  expect(html).toContain('23/12/2026');
+  expect(html).toContain('Service by: Rahul');
+  expect(html).toMatch(/Bill made by <b>Divya<\/b> \(Telecaller\) · 23\/12\/2026, 4:05 pm/i);
+});

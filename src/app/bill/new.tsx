@@ -8,7 +8,7 @@ export default function NewBill() {
   const { job, kind } = useLocalSearchParams<{ job?: string; kind?: string }>();
   const me = useMe();
   const k = kind === 'quotation' ? 'quotation' : 'invoice';
-  const allowed = me.role === 'technician' ? k === 'invoice' : can(me, 'edit', k === 'invoice' ? 'bills' : 'quotations');
+  const allowed = me.role === 'technician' ? k === 'invoice' : me.role === 'telecaller' || can(me, 'edit', k === 'invoice' ? 'bills' : 'quotations');
   if (!allowed) return <NoAccess />;
   return <BillBuilder kind={k} jobId={job || undefined} />;
 }

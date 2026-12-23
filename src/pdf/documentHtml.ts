@@ -14,6 +14,8 @@ export type PdfDoc = {
   discountPaise: number;
   gstPercent: number | null;
   notes?: string | null;
+  /** Who made the bill and when (shown on every bill). */
+  billedBy?: { name: string; role?: string | null; at?: string | null } | null;
   payment?: { status: 'unpaid' | 'partly_paid' | 'paid'; mode: 'cash' | 'upi' | 'card' | 'bank' | null; paidPaise: number };
 };
 
@@ -58,7 +60,10 @@ export function documentHtml(doc: PdfDoc): string {
     : '';
   const details = isQuote
     ? `No: <b>${esc(doc.number)}</b><br>Date: ${dmy(doc.date)}${doc.validUntil ? `<br>Valid until: ${dmy(doc.validUntil)}` : ''}`
-    : `No: <b>${esc(doc.number)}</b><br>Date: ${dmy(doc.date)}${doc.serviceDate ? `<br>Service date: ${dmy(doc.serviceDate)}` : ''}${doc.technician ? `<br>Technician: ${esc(doc.technician)}` : ''}`;
+    : `No: <b>${esc(doc.number)}</b><br>Date: ${dmy(doc.date)}${doc.serviceDate ? `<br>Service date: ${dmy(doc.serviceDate)}` : ''}${doc.technician ? `<br>Service by: ${esc(doc.technician)}` : ''}`;
+  const ROLE: Record<string, string> = { main_admin: 'Admin', manager: 'Manager', technician: 'Technician', telecaller: 'Telecaller' };
+  const madeAt = doc.billedBy?.at ? new Date(doc.billedBy.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const madeBy = doc.billedBy ? `<p class="t" style="margin-top:14px;color:#4A4A4A;font-size:12px">${isQuote ? 'Quote' : 'Bill'} made by <b>${esc(doc.billedBy.name)}</b>${doc.billedBy.role ? ` (${ROLE[doc.billedBy.role] ?? esc(doc.billedBy.role)})` : ''}${madeAt ? ` · ${esc(madeAt)}` : ''}</p>` : '';
   const left = isQuote
     ? `<p style="${lab}">Terms</p><p class="t">1. This quotation is valid${doc.validUntil ? ` until ${dmy(doc.validUntil)}` : ' for 15 days'}.<br>2. Pipe and cable are charged on actual metres used at site.<br>3. Payment by Cash, UPI, Card or Bank transfer on completion.</p>`
     : `<p style="${lab}">Payment</p><p class="t">${doc.payment?.mode ? `Paid by ${MODE[doc.payment.mode]}` : 'Cash · UPI · Card · Bank transfer'}${doc.payment?.status === 'paid' ? ' · <b>PAID</b>' : ''}</p>`;
@@ -95,7 +100,7 @@ th.r{text-align:right}
 <div><p style="${lab}">${isQuote ? 'Quotation details' : 'Invoice details'}</p><p class="t">${details}</p></div>
 </div>
 <table><thead><tr><th>#</th><th>Description</th><th class="r">Qty</th><th class="r">Rate (₹)</th><th class="r">Amount (₹)</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="bottom"><div>${left}${doc.notes ? `<p style="${lab};margin-top:14px">Notes</p><p class="t" style="color:#4A4A4A">${esc(doc.notes)}</p>` : ''}</div>
+<div class="bottom"><div>${left}${doc.notes ? `<p style="${lab};margin-top:14px">Notes</p><p class="t" style="color:#4A4A4A">${esc(doc.notes)}</p>` : ''}${madeBy}</div>
 <div>${tot('Subtotal', formatINR(t.subtotal))}${t.discount ? tot('Discount', `– ${formatINR(t.discount)}`) : ''}${doc.gstPercent ? tot(`GST ${doc.gstPercent}%`, formatINR(t.gst)) : ''}
 <div class="grand"><span>${isQuote ? 'Estimated total' : 'Total'}</span><span>${formatINR(t.total)}</span></div>${pay}</div></div>
 <div class="sig"><div>${isQuote ? 'Accepted by customer (signature and date)' : 'Customer signature'}</div><div>For ${BUSINESS.name} (authorised signature)</div></div>

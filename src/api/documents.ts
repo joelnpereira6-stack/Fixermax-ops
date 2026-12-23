@@ -8,6 +8,8 @@ export type DocInput = {
   kind: DocKind; job_id?: string | null; customer_name: string; customer_phone?: string | null; customer_address?: string | null;
   valid_until?: string | null; lines: Line[]; discount_paise: number; gst_percent: number | null; notes?: string | null;
   payment_status?: PaymentStatus; payment_mode?: PaymentMode | null; paid_paise?: number; client_key: string;
+  /** Who did the work (office can choose; a technician's own bill is always theirs). */
+  technician_id?: string | null;
 };
 
 /** Saves once per client_key: a second tap returns the bill already saved instead of a duplicate. */
@@ -39,3 +41,11 @@ export const updatePayment = (id: string, p: { payment_status: PaymentStatus; pa
 /** Invoices or quotations dated in a range, for reports. */
 export const documentsBetween = (kind: DocKind, from: string, to: string) =>
   many(supabase.from('documents').select('*').eq('kind', kind).is('deleted_at', null).gte('doc_date', from).lte('doc_date', to).order('doc_date').limit(10000).returns<Doc[]>());
+
+/** Office edits a saved bill. Totals and the number are recalculated/kept by the server. */
+export const updateDocument = (id: string, patch: Partial<Omit<DocInput, 'kind' | 'client_key'>>) =>
+  one(supabase.from('documents').update(patch).eq('id', id).select('*').single<Doc>());
+
+/** Main admin only: moves the record to deleted (kept in the activity log). */
+export const removeRecord = (table: 'jobs' | 'documents' | 'leads' | 'expenses' | 'customers', id: string) =>
+  run(supabase.rpc('remove_record', { p_table: table, p_id: id }));

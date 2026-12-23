@@ -30,6 +30,7 @@ export type Doc = {
   customer_address: string | null; doc_date: string; valid_until: string | null; lines: Line[]; discount_paise: number;
   gst_percent: number | null; subtotal_paise: number; gst_paise: number; total_paise: number; payment_status: PaymentStatus;
   payment_mode: PaymentMode | null; paid_paise: number; notes: string | null; created_by: string; created_at: string;
+  technician_id?: string | null; technician_name?: string | null; billed_by_name?: string | null; billed_by_role?: string | null; deleted_at?: string | null;
 };
 export type Lead = {
   id: string; name: string; phone: string; area: string | null; source: string | null; notes: string | null;
