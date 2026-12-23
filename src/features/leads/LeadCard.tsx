@@ -1,6 +1,7 @@
 import { Linking, Pressable, View } from 'react-native';
 import type { Lead } from '@/api/types';
-import { fmtDay } from '@/lib/dates';
+import { fmtDay, fmtTime } from '@/lib/dates';
+import { ago } from '@/lib/ago';
 import { colors } from '@/theme/tokens';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
@@ -19,7 +20,13 @@ export function LeadCard({ lead, onPress, onCall, assignee }: { lead: Lead; onPr
     <Pressable accessibilityRole="button" accessibilityLabel={`${lead.name}${sub ? ', ' + sub : ''}`} onPress={onPress}>
       <Card pad={14} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, gap: 3 }}>
-          <T v="bodyBold" style={{ fontSize: 16 }}>{lead.name}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <T v="bodyBold" style={{ fontSize: 16, flexShrink: 1 }} numberOfLines={1}>{lead.name}</T>
+            {lead.meta_lead_id ? <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: '#E8EEFF' }}><T style={{ fontSize: 11, fontWeight: '700', color: '#1F4FD8' }}>META</T></View> : null}
+          </View>
+          <T v="small" accessibilityLabel={`Came in ${ago(lead.received_at ?? lead.created_at)}`}>
+            {ago(lead.received_at ?? lead.created_at)} · {fmtDay(lead.received_at ?? lead.created_at)} {fmtTime(lead.received_at ?? lead.created_at)}{lead.meta_form ? ` · ${lead.meta_form}` : ''}
+          </T>
           <T v="small" numberOfLines={1}>{sub || lead.phone}</T>
           {lead.follow_up_on && lead.status === 'follow_up' ? <T v="small">Call on {fmtDay(lead.follow_up_on + 'T06:00:00Z')}</T> : null}
           {assignee ? <T v="small">{assignee}</T> : null}

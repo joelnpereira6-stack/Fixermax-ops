@@ -137,3 +137,56 @@ begin
 end $$;
 revoke all on function public.remove_user(uuid) from public, anon;
 grant execute on function public.remove_user(uuid) to authenticated;
+
+-- ============ telecallers book jobs for their own confirmed leads ============
+create or replace function public.convert_lead(p_lead uuid, p_technician uuid, p_scheduled timestamptz)
+returns public.jobs
+language plpgsql security definer set search_path = public as $$
+declare
+  l public.leads;
+  c public.customers;
+  j public.jobs;
+begin
+  select * into l from public.leads where id = p_lead and deleted_at is null for update;
+  if l.id is null then raise exception 'Lead not found'; end if;
+  if not (public.has_section('jobs') or (public.app_role() = 'telecaller' and coalesce(l.telecaller_id = auth.uid(), false))) then
+    raise exception 'Not allowed' using errcode = '42501';
+  end if;
+  if p_technician is not null and not exists (select 1 from public.profiles where id = p_technician and role = 'technician' and active and deleted_at is null) then
+    raise exception 'Pick an active technician';
+  end if;
+  if l.converted_job_id is not null then
+    select * into j from public.jobs where id = l.converted_job_id;
+    return j;
+  end if;
+  select * into c from public.customers where id = l.customer_id;
+  insert into public.jobs(customer_name, customer_phone, address, map_url, notes, technician_id, scheduled_at, lead_id, customer_id, created_by)
+  values (coalesce(c.name, l.name), l.phone, coalesce(c.address, c.area, l.area), c.map_url,
+          concat_ws(E'\n', nullif(l.notes, ''), case when c.ac_units is not null then 'AC: ' || c.ac_units end),
+          p_technician, p_scheduled, l.id, l.customer_id, auth.uid())
+  returning * into j;
+  update public.leads set converted_job_id = j.id, status = 'converted' where id = l.id;
+  return j;
+end $$;
+
+-- Names of active technicians, for booking a job (telecallers cannot read the staff list).
+create or replace function public.list_technicians() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_active() and public.app_role() <> 'technician' then
+    coalesce((select jsonb_agg(jsonb_build_object('id', id, 'full_name', full_name) order by full_name)
+              from public.profiles where role = 'technician' and active and deleted_at is null), '[]'::jsonb)
+  else '[]'::jsonb end
+$$;
+revoke all on function public.list_technicians() from public, anon;
+grant execute on function public.list_technicians() to authenticated;
+
+-- Tapping Call stamps the call time on the lead.
+create or replace function public.mark_called(p_lead uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.leads set last_called_at = now()
+   where id = p_lead and deleted_at is null and (telecaller_id = auth.uid() or public.has_section('leads'));
+  if not found then raise exception 'This lead is not assigned to you' using errcode = '42501'; end if;
+end $$;
+revoke all on function public.mark_called(uuid) from public, anon;
+grant execute on function public.mark_called(uuid) to authenticated;

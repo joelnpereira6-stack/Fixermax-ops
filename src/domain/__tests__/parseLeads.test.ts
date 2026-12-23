@@ -18,11 +18,16 @@ test('duplicate phones in the same paste are skipped', () => {
   expect(r.leads).toHaveLength(1);
   expect(r.errors).toEqual(['Line 2: same phone as an earlier line']);
 });
-test('leads are grouped into today, overdue, upcoming and done', () => {
-  const L = (id: string, status: string, follow: string | null) => ({ id, status, follow_up_on: follow }) as never;
-  const g = groupLeads([L('n', 'new', null), L('o', 'follow_up', '2026-12-20'), L('t', 'follow_up', '2026-12-22'), L('u', 'follow_up', '2026-12-25'), L('c', 'converted', null)], '2026-12-22');
-  expect(g.today.map((x: { id: string }) => x.id)).toEqual(['n', 't']);
-  expect(g.overdue.map((x: { id: string }) => x.id)).toEqual(['o']);
-  expect(g.upcoming.map((x: { id: string }) => x.id)).toEqual(['u']);
-  expect(g.done.map((x: { id: string }) => x.id)).toEqual(['c']);
+test('leads are grouped: new (never called, newest first), today, overdue, upcoming, done', () => {
+  const L = (id: string, status: string, follow: string | null, received = '2026-12-22T04:00:00Z') => ({ id, status, follow_up_on: follow, received_at: received }) as never;
+  const g = groupLeads([
+    L('n1', 'new', null, '2026-12-22T03:00:00Z'), L('n2', 'new', null, '2026-12-22T09:51:00Z'), L('o', 'follow_up', '2026-12-20'),
+    L('t', 'follow_up', '2026-12-22'), L('u', 'follow_up', '2026-12-25'), L('c', 'converted', null),
+  ], '2026-12-22');
+  const ids = (x: { id: string }[]) => x.map((y) => y.id);
+  expect(ids(g.new)).toEqual(['n2', 'n1']);
+  expect(ids(g.today)).toEqual(['t']);
+  expect(ids(g.overdue)).toEqual(['o']);
+  expect(ids(g.upcoming)).toEqual(['u']);
+  expect(ids(g.done)).toEqual(['c']);
 });

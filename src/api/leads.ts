@@ -4,7 +4,7 @@ import { many, one, run } from './call';
 import type { Job, Lead, LeadCall } from './types';
 
 export function listLeads(f: { telecallerId?: string; statuses?: Lead['status'][] } = {}) {
-  let q = supabase.from('leads').select('*').is('deleted_at', null).order('follow_up_on', { ascending: true, nullsFirst: true }).order('created_at');
+  let q = supabase.from('leads').select('*').is('deleted_at', null).order('received_at', { ascending: false });
   if (f.telecallerId) q = q.eq('telecaller_id', f.telecallerId);
   if (f.statuses?.length) q = q.in('status', f.statuses);
   return many(q.returns<Lead[]>());

@@ -25,3 +25,17 @@ export function dayRangeIST(day: string): { from: string; to: string } {
 
 export const monthLabel = (month: string) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+/** "Today, 23 Dec", "Tomorrow, 24 Dec", otherwise "Fri, 25 Dec 2026". */
+export function fmtPicked(day: string, today: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  const short = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  if (day === today) return `Today, ${short}`;
+  if (day === addDays(today, 1)) return `Tomorrow, ${short}`;
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/^(\w+) /, '$1, ');
+}
+
+/** Date 'YYYY-MM-DD' + time 'HH:MM' in India time → ISO moment. */
+export const combineIST = (day: string, time: string) => new Date(`${day}T${time}:00+05:30`).toISOString();

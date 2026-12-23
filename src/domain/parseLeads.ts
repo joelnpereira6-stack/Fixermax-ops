@@ -21,14 +21,18 @@ export function parseLeads(text: string): { leads: ParsedLead[]; errors: string[
   return { leads, errors };
 }
 
-type L = { status: string; follow_up_on: string | null };
+type L = { status: string; follow_up_on: string | null; received_at?: string };
+
+/** new: never called, newest arrival first. today: call-backs due today. Then overdue, upcoming, done. */
 export function groupLeads<T extends L>(list: T[], today: string) {
-  const g = { today: [] as T[], overdue: [] as T[], upcoming: [] as T[], done: [] as T[] };
+  const g = { new: [] as T[], today: [] as T[], overdue: [] as T[], upcoming: [] as T[], done: [] as T[] };
   for (const l of list) {
     if (l.status === 'converted' || l.status === 'closed') g.done.push(l);
+    else if (l.status === 'new' && !l.follow_up_on) g.new.push(l);
     else if (!l.follow_up_on || l.follow_up_on === today) g.today.push(l);
     else if (l.follow_up_on < today) g.overdue.push(l);
     else g.upcoming.push(l);
   }
+  g.new.sort((a, b) => (b.received_at ?? '').localeCompare(a.received_at ?? ''));
   return g;
 }

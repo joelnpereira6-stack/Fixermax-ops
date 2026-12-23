@@ -17,3 +17,17 @@ test('moving between months crosses years', () => {
 test('a day in India time as a UTC range', () => {
   expect(dayRangeIST('2026-12-22')).toEqual({ from: '2026-12-21T18:30:00.000Z', to: '2026-12-22T18:30:00.000Z' });
 });
+
+import { addDays, fmtPicked, combineIST } from '../calendar';
+test('add days across month and year ends', () => {
+  expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+});
+test('picked dates read naturally', () => {
+  expect(fmtPicked('2026-12-25', '2026-12-23')).toBe('Fri, 25 Dec 2026');
+  expect(fmtPicked('2026-12-23', '2026-12-23')).toBe('Today, 23 Dec');
+  expect(fmtPicked('2026-12-24', '2026-12-23')).toBe('Tomorrow, 24 Dec');
+});
+test('a date and a time in India become one exact moment', () => {
+  expect(combineIST('2026-12-24', '10:30')).toBe('2026-12-24T05:00:00.000Z');
+});

@@ -35,6 +35,7 @@ export type Lead = {
   id: string; name: string; phone: string; area: string | null; source: string | null; notes: string | null;
   telecaller_id: string | null; status: 'new' | 'follow_up' | 'converted' | 'closed'; follow_up_on: string | null;
   last_called_at: string | null; converted_job_id: string | null; created_at: string; customer_id: string | null;
+  received_at: string; meta_lead_id: string | null; meta_form: string | null; meta_ad: string | null; meta_campaign: string | null;
 };
 export type LeadCall = { id: string; lead_id: string; by_user: string; at: string; outcome: LeadOutcome; note: string | null; follow_up_on: string | null };
 export type ActivityRow = {

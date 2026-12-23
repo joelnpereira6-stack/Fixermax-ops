@@ -17,13 +17,13 @@ import { LeadCard } from '@/features/leads/LeadCard';
 import { OutcomeSheet } from '@/features/leads/OutcomeSheet';
 import { useLive } from '@/features/admin/useLive';
 
-type Tab = 'today' | 'overdue' | 'upcoming' | 'done';
+type Tab = 'new' | 'today' | 'overdue' | 'upcoming' | 'done';
 
 export default function Calls() {
   const me = useMe();
   const qc = useQueryClient();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Tab>('new');
   const [calling, setCalling] = useState<Lead | null>(null);
   const q = useQuery({ queryKey: ['leads', 'mine', me.id], queryFn: () => listLeads({ telecallerId: me.id }) });
   useLive(['leads'], [['leads']]);
@@ -33,11 +33,11 @@ export default function Calls() {
     <Screen refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} />}>
       <T v="display" accessibilityRole="header">Leads</T>
       <Segmented value={tab} onChange={setTab} options={[
-        { key: 'today', label: `Today · ${g.today.length}` }, { key: 'overdue', label: `Overdue · ${g.overdue.length}` },
+        { key: 'new', label: `New · ${g.new.length}` }, { key: 'today', label: `Call back · ${g.today.length}` }, { key: 'overdue', label: `Overdue · ${g.overdue.length}` },
         { key: 'upcoming', label: `Upcoming · ${g.upcoming.length}` }, { key: 'done', label: `Done · ${g.done.length}` },
       ]} />
       {q.isLoading ? <><Skeleton h={76} /><Skeleton h={76} /><Skeleton h={76} /></> : q.error ? <ErrorBox message={toAppError(q.error).message} onRetry={() => q.refetch()} /> : !list.length ? (
-        <Empty icon="phone" title={tab === 'today' ? 'All done for today' : 'Nothing here'} text={tab === 'today' ? 'New leads from the office will appear here.' : undefined} />
+        <Empty icon="phone" title={tab === 'new' ? 'No new leads' : tab === 'today' ? 'All done for today' : 'Nothing here'} text={tab === 'new' ? 'New leads from Meta ads and the office appear here, newest on top.' : undefined} />
       ) : (
         <View style={{ gap: 10 }}>
           {list.map((l) => <LeadCard key={l.id} lead={l} onPress={() => router.push(`/calls/lead/${l.id}`)} onCall={l.status === 'converted' || l.status === 'closed' ? undefined : () => setCalling(l)} />)}

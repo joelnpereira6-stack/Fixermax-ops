@@ -130,3 +130,31 @@ test('the scheduler key exists and no signed-in user can read server settings', 
   await as(s.db, s.admin);
   await assert.rejects(s.db.query('select value from app_secrets'));
 });
+
+test('telecaller books a job for their own confirmed lead, with technician and time; it lands on that technician', async () => {
+  const s = await setup();
+  await asSuper(s.db);
+  const l = (await s.db.query(`insert into leads(name, phone, telecaller_id) values ('Faseela','9847012345',$1) returning id`, [s.tele])).rows[0].id;
+  const other = (await s.db.query(`insert into leads(name, phone) values ('Other','9847012000') returning id`)).rows[0].id;
+  await as(s.db, s.tele);
+  const techs = (await rows(s.db, 'select list_technicians() as r'))[0].r;
+  assert.deepEqual(techs.map((t) => t.full_name).sort(), ['Anoop', 'Rahul']);
+  await s.db.query(`select mark_called($1)`, [l]);
+  await s.db.query(`select convert_lead($1, $2, '2026-12-24T05:00:00Z')`, [l, s.t1]);
+  await assert.rejects(s.db.query(`select convert_lead($1, $2, null)`, [other, s.t1]));
+  await as(s.db, s.t1);
+  const j = (await rows(s.db, 'select customer_name, scheduled_at from tech_jobs'))[0];
+  assert.equal(j.customer_name, 'Faseela');
+  assert.equal(new Date(j.scheduled_at).toISOString(), '2026-12-24T05:00:00.000Z');
+});
+
+test('tapping Call records the call time', async () => {
+  const s = await setup();
+  await asSuper(s.db);
+  const l = (await s.db.query(`insert into leads(name, phone, telecaller_id) values ('A','9847012345',$1) returning id`, [s.tele])).rows[0].id;
+  await as(s.db, s.tele);
+  await s.db.query(`select mark_called($1)`, [l]);
+  assert.ok((await rows(s.db, 'select last_called_at from leads'))[0].last_called_at);
+  await as(s.db, s.t1);
+  await assert.rejects(s.db.query(`select mark_called($1)`, [l]));
+});
