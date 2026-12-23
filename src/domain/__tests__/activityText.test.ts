@@ -26,3 +26,21 @@ test('bills, leads, check-ins, deletes and logins', () => {
 test('unknown people show as Someone', () => {
   expect(activityText(row({ actor_id: 'zz', action: 'sign_in', table_name: null }), names)).toBe('Someone signed in');
 });
+
+describe('new actions read as plain sentences', () => {
+  const names = { a: 'Joel', t: 'Rahul' };
+  const row = (o: object) => ({ action: 'update', actor_id: 'a', table_name: null, before: null, after: null, ...o }) as never;
+  test('removal (soft delete) of a bill, job, lead, expense, customer', () => {
+    expect(activityText(row({ table_name: 'documents', before: { kind: 'invoice', number: 'FXM-0007', deleted_at: null }, after: { kind: 'invoice', number: 'FXM-0007', deleted_at: '2026-12-23' } }), names)).toBe('Joel deleted invoice FXM-0007');
+    expect(activityText(row({ table_name: 'expenses', before: { category: 'petrol', amount_paise: 30000, deleted_at: null }, after: { category: 'petrol', amount_paise: 30000, deleted_at: 'x' } }), names)).toBe('Joel deleted a petrol expense of ₹ 300');
+  });
+  test('user removed', () => {
+    expect(activityText(row({ table_name: 'profiles', before: { full_name: 'Rahul', deleted_at: null }, after: { full_name: 'Rahul', deleted_at: 'x' } }), names)).toBe('Joel removed user Rahul');
+  });
+  test('expense, advance, Meta lead and bill technician change', () => {
+    expect(activityText(row({ action: 'insert', actor_id: 't', table_name: 'expenses', after: { category: 'purchase', amount_paise: 120000 } }), names)).toBe('Rahul added a purchase expense of ₹ 1,200');
+    expect(activityText(row({ action: 'insert', table_name: 'advances', after: { amount_paise: 200000, user_id: 't' } }), names)).toBe('Joel gave Rahul an advance of ₹ 2,000');
+    expect(activityText(row({ action: 'insert', actor_id: null, table_name: 'leads', after: { name: 'Faseela', meta_lead_id: 'm1', meta_form: 'AC Dec' } }), names)).toBe('New Meta lead Faseela (AC Dec)');
+    expect(activityText(row({ table_name: 'documents', before: { number: 'FXM-1', kind: 'invoice', technician_name: 'Anoop' }, after: { number: 'FXM-1', kind: 'invoice', technician_name: 'Rahul' } }), names)).toBe('Joel changed who did the work on FXM-1: Anoop → Rahul');
+  });
+});

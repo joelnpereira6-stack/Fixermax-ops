@@ -21,6 +21,25 @@ export function activityText(r: Row, names: Record<string, string>): string {
     case 'admin_update': return `${who} changed a user's details or access`;
   }
   const t = r.table_name;
+  const removed = r.action === 'update' && !b.deleted_at && !!a.deleted_at;
+  if (removed) {
+    if (t === 'profiles') return `${who} removed user ${s(b.full_name)}`;
+    if (t === 'expenses') return `${who} deleted a ${s(b.category)} expense of ${formatINR(Number(b.amount_paise ?? 0))}`;
+    const what = t === 'jobs' ? `job #FX-${s(b.job_no)}` : t === 'documents' ? `${s(b.kind)} ${s(b.number)}` : t === 'leads' ? `lead ${s(b.name)}` : t === 'customers' ? `customer ${s(b.name)}` : (t ?? 'a record');
+    return `${who} deleted ${what}`;
+  }
+  if (t === 'expenses') {
+    if (r.action === 'insert') return `${who} added a ${a.company ? 'company ' : ''}${s(a.category)} expense of ${formatINR(Number(a.amount_paise ?? 0))}`;
+    return `${who} ${r.action === 'delete' ? 'deleted' : 'edited'} an expense`;
+  }
+  if (t === 'advances') {
+    const p = r.action === 'delete' ? b : a;
+    return r.action === 'insert'
+      ? `${who} gave ${names[s(a.user_id)] ?? 'a technician'} an advance of ${formatINR(Number(a.amount_paise ?? 0))}`
+      : `${who} ${r.action === 'delete' ? 'deleted' : 'edited'} an advance of ${formatINR(Number(p.amount_paise ?? 0))}`;
+  }
+  if (t === 'customers') return r.action === 'insert' ? `New customer ${s(a.name)}` : `${who} updated customer ${s(a.name)}`;
+  if (r.action === 'settings_saved') return `${who} changed the Meta / notification settings`;
   if (r.action === 'delete') {
     const what = t === 'jobs' ? `job #FX-${s(b.job_no)}` : t === 'documents' ? `${s(b.kind)} ${s(b.number)}` : t === 'leads' ? `lead ${s(b.name)}` : (t ?? 'a record');
     return `${who} deleted ${what}`;
@@ -36,10 +55,11 @@ export function activityText(r: Row, names: Record<string, string>): string {
   if (t === 'documents') {
     if (r.action === 'insert') return `${who} made ${s(a.kind)} ${s(a.number)} for ${s(a.customer_name)} · ${formatINR(Number(a.total_paise ?? 0))}`;
     if (a.payment_status !== b.payment_status) return `${who} recorded a payment on ${s(a.number)}`;
+    if (a.technician_name !== b.technician_name) return `${who} changed who did the work on ${s(a.number)}: ${s(b.technician_name) || 'none'} → ${s(a.technician_name) || 'none'}`;
     return `${who} edited ${s(a.kind)} ${s(a.number)}`;
   }
   if (t === 'leads') {
-    if (r.action === 'insert') return `${who} added lead ${s(a.name)}`;
+    if (r.action === 'insert') return a.meta_lead_id && !r.actor_id ? `New Meta lead ${s(a.name)}${a.meta_form ? ` (${s(a.meta_form)})` : ''}` : `${who} added lead ${s(a.name)}`;
     if (a.telecaller_id !== b.telecaller_id) return `${who} reassigned lead ${s(a.name)}`;
     return `${who} updated lead ${s(a.name)}`;
   }
