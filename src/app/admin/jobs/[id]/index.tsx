@@ -24,6 +24,7 @@ import { timeline } from '@/features/admin/timeline';
 import { TechPicker } from '@/features/admin/TechPicker';
 import { useLive } from '@/features/admin/useLive';
 import { NoAccess } from '@/features/NoAccess';
+import { DeleteButton } from '@/features/admin/DeleteButton';
 
 export default function AdminJob() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -107,6 +108,7 @@ export default function AdminJob() {
           <Button title="Cancel job" icon="x" kind="danger" size="md" onPress={cancel} loading={busy} />
         </View>
       ) : null}
+      <DeleteButton table="jobs" id={j.id} what="job" />
       <Sheet visible={reassign} onClose={() => setReassign(false)} title="Change technician" footer={<Button title="Save" onPress={doReassign} loading={busy} disabled={!pick} />}>
         <TechPicker techs={techs.data ?? []} value={pick} onChange={setPick} />
       </Sheet>

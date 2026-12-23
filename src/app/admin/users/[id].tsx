@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Share, Switch, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminUsers, listUsers, tempPassword } from '@/api/users';
+import { adminUsers, listUsers, removeUser, tempPassword } from '@/api/users';
+import { router } from 'expo-router';
+import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { toAppError } from '@/api/errors';
 import { ROLE_LABEL, SECTIONS, type Section } from '@/domain/roles';
 import { useMe } from '@/session/SessionProvider';
@@ -25,6 +27,7 @@ export default function UserDetail() {
   const q = useQuery({ queryKey: ['users'], queryFn: listUsers });
   const [busy, setBusy] = useState<string | null>(null);
   const [pw, setPw] = useState<string | null>(null);
+  const [rm, setRm] = useState(false);
   const u = q.data?.find((x) => x.id === id);
   if (!u) return <Screen back title="User">{q.isLoading ? <Skeleton h={200} /> : <ErrorBox message="User not found" />}</Screen>;
   const isMain = me.role === 'main_admin';
@@ -72,8 +75,20 @@ export default function UserDetail() {
           <Button title="Reset password" icon="lock" kind="secondary" size="md" loading={busy === 'reset'} onPress={reset} />
           <Button title={u.active ? 'Disable login' : 'Enable login'} icon={u.active ? 'x' : 'check'} kind={u.active ? 'danger' : 'dark'} size="md" loading={busy === 'active'}
             onPress={() => act('active', () => adminUsers({ op: 'set_active', user_id: u.id, active: !u.active }), u.active ? 'Login disabled' : 'Login enabled')} />
+          {isMain ? <Button title="Remove user" icon="x" kind="secondary" size="md" onPress={() => setRm(true)} testID="remove-user" /> : null}
         </View>
       ) : null}
+      <ConfirmSheet visible={rm} onClose={() => setRm(false)} title={`Remove ${u.full_name}?`} confirm="Remove user" danger
+        text="They can never sign in again and disappear from staff lists. Everything they did (jobs, bills, attendance, calls) stays in reports and the activity log. Their open leads go back to unassigned, and the username becomes free to use again."
+        onConfirm={async () => {
+          try {
+            await adminUsers({ op: 'set_active', user_id: u.id, active: false }).catch(() => undefined);
+            await removeUser(u.id);
+            await qc.invalidateQueries();
+            toast('User removed', 'ok');
+            router.back();
+          } catch (e) { toast(toAppError(e).message, 'error'); }
+        }} />
       {!u.active ? <Notice icon="lock" text="This person is signed out everywhere and can't see any data." /> : null}
       <Sheet visible={!!pw} onClose={() => setPw(null)} title="New temporary password"
         footer={<Button title="Share" icon="share" onPress={() => Share.share({ message: `Fixermax login\nUsername: ${u.username}\nTemporary password: ${pw}` })} />}>

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Image, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteExpense, listExpenses } from '@/api/expenses';
+import { listExpenses } from '@/api/expenses';
+import { removeRecord } from '@/api/documents';
+import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { listStaff } from '@/api/users';
 import { photosFor } from '@/api/photos';
 import { toAppError } from '@/api/errors';
@@ -32,6 +34,7 @@ export default function Expenses() {
   const [range, setRange] = useState<RangeKey>('today');
   const [who, setWho] = useState<string>('all');
   const [open, setOpen] = useState(false);
+  const [del, setDel] = useState<string | null>(null);
   const r = rangeFor(range);
   const techs = useQuery({ queryKey: ['staff', 'technician'], queryFn: () => listStaff('technician'), enabled: ok });
   const q = useQuery({
@@ -100,7 +103,7 @@ export default function Expenses() {
                 </View>
                 <T v="bodyBold">{formatINR(e.amount_paise)}</T>
                 {me.role === 'main_admin' ? <IconButton icon="x" label="Delete expense" bg={colors.bg} size={34}
-                  onPress={async () => { try { await deleteExpense(e.id); await qc.invalidateQueries({ queryKey: ['expenses'] }); toast('Deleted', 'ok'); } catch (err) { toast(toAppError(err).message, 'error'); } }} /> : null}
+                  onPress={() => setDel(e.id)} /> : null}
               </View>
               {photosOf(e.id).length ? (
                 <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
@@ -115,6 +118,9 @@ export default function Expenses() {
           ))}
         </Card>
       ))}
+      <ConfirmSheet visible={!!del} onClose={() => setDel(null)} title="Delete this expense?" confirm="Delete expense" danger
+        text="It disappears from totals and reports. The activity log keeps a full copy, with who deleted it and when."
+        onConfirm={async () => { try { await removeRecord('expenses', del!); await qc.invalidateQueries({ queryKey: ['expenses'] }); toast('Deleted', 'ok'); } catch (err) { toast(toAppError(err).message, 'error'); } }} />
       <AddExpenseSheet visible={open} onClose={() => setOpen(false)} mode={{ kind: 'company' }} />
     </Screen>
   );

@@ -21,6 +21,7 @@ import { Icon } from '@/ui/Icon';
 import { Pill, StatusPill } from '@/ui/Pill';
 import { Empty, ErrorBox, Skeleton } from '@/ui/States';
 import { CustomerEditSheet } from './CustomerEditSheet';
+import { DeleteButton } from '@/features/admin/DeleteButton';
 
 const STEP_LABEL: Record<string, string> = { reached_site: 'On arrival', complete: 'After work' };
 
@@ -132,6 +133,7 @@ export function CustomerProfile({ id }: { id: string }) {
           ))}
         </Card>
       ) : null}
+      <DeleteButton table="customers" id={c.id} what="customer" />
       <CustomerEditSheet customer={c} visible={edit} onClose={() => setEdit(false)} />
     </Screen>
   );

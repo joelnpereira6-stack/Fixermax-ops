@@ -22,6 +22,7 @@ import { useMe } from '@/session/SessionProvider';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from 'react-native';
 import { CustomerEditSheet } from '@/features/customers/CustomerEditSheet';
+import { DeleteButton } from '@/features/admin/DeleteButton';
 
 export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean }) {
   const qc = useQueryClient();
@@ -93,6 +94,7 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
           </View>
         ))}
       </Card>
+      <DeleteButton table="leads" id={l.id} what="lead" />
       <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async (o) => { setOutcome(false); toast(o.booked ? 'Job booked and sent to the technician' : 'Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); if (cust.data) setDetails(true); }} />
       {cust.data ? <CustomerEditSheet customer={cust.data} visible={details} onClose={() => setDetails(false)} /> : null}
       <Sheet visible={convert} onClose={() => setConvert(false)} title="Create job" footer={<Button title="Create job" onPress={doConvert} loading={busy} />}>

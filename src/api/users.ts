@@ -35,3 +35,6 @@ export function tempPassword(): string {
   for (let i = 0; i < 10; i++) s += chars[Math.floor(Math.random() * chars.length)];
   return s;
 }
+
+/** Main admin: remove a login for good. Their past work stays in reports and the activity log. */
+export const removeUser = (id: string) => run(supabase.rpc('remove_user', { p_user: id }));
