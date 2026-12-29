@@ -32,7 +32,7 @@ export function activityText(r: Row, names: Record<string, string>): string {
   if (removed) {
     if (t === 'profiles') return `${who} removed user ${s(b.full_name)}`;
     if (t === 'expenses') return `${who} deleted a ${s(b.category)} expense of ${formatINR(Number(b.amount_paise ?? 0))}`;
-    const what = t === 'jobs' ? `job #FX-${s(b.job_no)}` : t === 'documents' ? `${s(b.kind)} ${s(b.number)}` : t === 'leads' ? `lead ${s(b.name)}` : t === 'customers' ? `customer ${s(b.name)}` : (t ?? 'a record');
+    const what = t === 'jobs' ? `job #FX-${s(b.job_no)}` : t === 'documents' ? `${s(b.kind)} ${s(b.number)}` : t === 'leads' ? `lead ${s(b.name)}` : t === 'offers' ? `the offer "${s(b.title)}"` : t === 'customers' ? `customer ${s(b.name)}` : (t ?? 'a record');
     return `${who} deleted ${what}`;
   }
   if (t === 'expenses') {
@@ -75,9 +75,12 @@ export function activityText(r: Row, names: Record<string, string>): string {
   }
   if (t === 'leads') {
     if (r.action === 'insert') return a.meta_lead_id && !r.actor_id ? `New Meta lead ${s(a.name)}${a.meta_form ? ` (${s(a.meta_form)})` : ''}` : `${who} added lead ${s(a.name)}`;
+    if (a.last_offer_at && a.last_offer_at !== b.last_offer_at && !(b.last_offer_at && String(a.last_offer_at) < String(b.last_offer_at))) return `${who} opened WhatsApp for ${s(a.name)} with the offer "${s(a.last_offer_title)}"`;
+    if ('no_marketing' in b && a.no_marketing !== b.no_marketing) return `${who} ${a.no_marketing ? 'set' : 'removed'} "Don't message" on lead ${s(a.name)}`;
     if (a.telecaller_id !== b.telecaller_id) return `${who} reassigned lead ${s(a.name)}`;
     return `${who} updated lead ${s(a.name)}`;
   }
+  if (t === 'offers') return `${who} ${r.action === 'insert' ? 'added' : 'edited'} the offer "${s(a.title)}"`;
   if (t === 'lead_calls') return `${who} logged a call: ${OUTCOME_LABEL[a.outcome as LeadOutcome] ?? s(a.outcome)}${a.follow_up_on ? ` (${s(a.follow_up_on)})` : ''}`;
   if (t === 'attendance') return r.action === 'insert' ? `${who} checked in` : a.check_out_at && !b.check_out_at ? `${who} checked out` : `${who} updated attendance`;
   if (t === 'photos') return `${who} added a photo`;

@@ -29,6 +29,8 @@ import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { fonts } from '@/theme/tokens';
 import { BookingCard } from './BookingCard';
 import { EditLeadSheet } from './EditLeadSheet';
+import { leadOffers } from '@/api/offers';
+import { WhatsAppSheet } from '@/features/offers/WhatsAppSheet';
 
 export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean }) {
   const qc = useQueryClient();
@@ -43,6 +45,8 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
   const [details, setDetails] = useState(false);
   const cust = useQuery({ queryKey: ['customer', 'row', lead.data?.customer_id], queryFn: () => getCustomer(lead.data!.customer_id!), enabled: !!lead.data?.customer_id });
   const [convert, setConvert] = useState(false);
+  const [chat, setChat] = useState(false);
+  const offers = useQuery({ queryKey: ['leads', 'offers', id], queryFn: () => leadOffers(id) });
   const [editing, setEditing] = useState(false);
   const [reopen, setReopen] = useState(false);
   const [tech, setTech] = useState('');
@@ -86,6 +90,8 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
         {l.notes ? <T>{l.notes}</T> : null}
         {l.follow_up_on && l.status === 'follow_up' ? <T v="small">Call back on {fmtDay(l.follow_up_on + 'T06:00:00Z')}</T> : null}
         <T v="small">{l.source ? `Source: ${l.source} · ` : ''}Came in {fmtDay(l.received_at ?? l.created_at)}, {fmtTime(l.received_at ?? l.created_at)}</T>
+        {l.no_marketing ? <T v="small" style={{ color: colors.danger }}>Don't message: this customer asked not to get offers</T> : null}
+        <Button title="WhatsApp" icon="chat" kind="secondary" size="md" onPress={() => setChat(true)} testID="lead-whatsapp" />
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button title="Edit lead" icon="file" kind="secondary" size="md" onPress={() => setEditing(true)} style={{ flex: 1 }} testID="edit-lead" />
           {!open ? <Button title="Re-open lead" icon="refresh" kind="secondary" size="md" onPress={() => setReopen(true)} style={{ flex: 1 }} testID="reopen-lead" /> : null}
@@ -120,6 +126,18 @@ export function LeadDetail({ id, canConvert }: { id: string; canConvert: boolean
           </View>
         ))}
       </Card>
+      {offers.data?.length ? (
+        <Card pad={18}>
+          <T v="label">Offers sent on WhatsApp</T>
+          {offers.data.map((o) => (
+            <View key={o.offer_id} style={{ gap: 2 }}>
+              <T v="bodyBold">{o.title}</T>
+              <T v="small">{fmtDay(o.at)}, {fmtTime(o.at)}{o.by_user && who(o.by_user) ? ` · ${who(o.by_user)}` : ''}</T>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+      <WhatsAppSheet lead={l} visible={chat} onClose={() => setChat(false)} />
       <DeleteButton table="leads" id={l.id} what="lead" />
       <OutcomeSheet lead={l} visible={outcome} onClose={() => setOutcome(false)} onSaved={async (o) => { setOutcome(false); toast(o.booked ? 'Job booked and sent to the technician' : 'Call saved. Add any details the customer gave.', 'ok'); await qc.invalidateQueries({ queryKey: ['leads'] }); await qc.invalidateQueries({ queryKey: ['customer'] }); if (o.bill) router.push(`/bill/new?lead=${l.id}`); else if (cust.data) setDetails(true); }} />
       <EditLeadSheet lead={l} visible={editing} onClose={() => setEditing(false)} office={me.role === 'main_admin' || me.role === 'manager'} />

@@ -11,7 +11,7 @@ import { T } from '@/ui/Text';
 const spaced = (p: string) => (p.length === 10 ? `${p.slice(0, 5)} ${p.slice(5)}` : p);
 
 /** One lead: name and number big, then the place, then the date small. Coloured edge: yellow not called, blue called, green confirmed, red not picked. */
-export function LeadCard({ lead, onPress, onCall, assignee, caller }: { lead: Lead; onPress: () => void; onCall?: () => void; assignee?: string; caller?: string }) {
+export function LeadCard({ lead, onPress, onCall, onWhatsApp, assignee, caller }: { lead: Lead; onPress: () => void; onCall?: () => void; onWhatsApp?: () => void; assignee?: string; caller?: string }) {
   const mark = leadMark(lead);
   const m = MARK[mark];
   const isNew = !lead.last_called_at && lead.status === 'new';
@@ -37,10 +37,12 @@ export function LeadCard({ lead, onPress, onCall, assignee, caller }: { lead: Le
             <T style={{ fontSize: 11, color: colors.grey }}>{ago(when)} · {fmtDay(when)} {fmtTime(when)}{lead.meta_form ? ` · ${lead.meta_form}` : ''}</T>
           </View>
           {lead.last_called_at ? <T style={{ fontSize: 11, color: colors.grey }}>Called {ago(lead.last_called_at)}{caller ? ` by ${caller}` : ''}{lead.follow_up_on && lead.status === 'follow_up' ? ` · call on ${fmtDay(lead.follow_up_on + 'T06:00:00Z')}` : ''}</T> : null}
+          {lead.no_marketing ? <T style={{ fontSize: 11, fontFamily: fonts.bodyBold, color: '#B42318' }}>Don't message</T> : lead.last_offer_at ? <T style={{ fontSize: 11, color: colors.grey }} numberOfLines={1}>Offer {ago(lead.last_offer_at)}: {lead.last_offer_title}</T> : null}
           {lead.last_tags?.length ? <T style={{ fontSize: 11, color: colors.grey }} numberOfLines={1}>{lead.last_tags.join(' · ')}</T> : null}
           {lead.notes ? <T style={{ fontSize: 12, color: colors.grey }} numberOfLines={1}>{lead.notes}</T> : null}
           {assignee ? <T style={{ fontSize: 11, color: colors.grey }}>{assignee}</T> : null}
         </View>
+        <View style={{ gap: 10 }}>
         {onCall ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Call ${lead.name}`} hitSlop={6} testID={`call-${lead.id}`}
             onPress={() => { Linking.openURL(`tel:${lead.phone}`); onCall(); }}
@@ -48,6 +50,13 @@ export function LeadCard({ lead, onPress, onCall, assignee, caller }: { lead: Le
             <Icon name="phone" size={22} />
           </Pressable>
         ) : null}
+        {onWhatsApp ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`WhatsApp ${lead.name}`} hitSlop={4} testID={`whatsapp-${lead.id}`} onPress={onWhatsApp}
+            style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 999, backgroundColor: '#E3F6EA', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+            <Icon name="chat" size={22} color="#127A3A" />
+          </Pressable>
+        ) : null}
+        </View>
       </Card>
     </Pressable>
   );

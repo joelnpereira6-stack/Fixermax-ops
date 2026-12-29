@@ -55,6 +55,37 @@ class FixermaxNativeModule : Module() {
       "ok"
     }
 
+    /** Which WhatsApp apps are on this phone: "com.whatsapp" and/or "com.whatsapp.w4b" (Business). */
+    Function("whatsAppApps") {
+      listOf("com.whatsapp", "com.whatsapp.w4b").filter { installed(it) }
+    }
+
+    /**
+     * Opens the customer's chat in the chosen WhatsApp with an optional picture and the message typed. The user presses Send.
+     * fileUrl: "" for a message without a picture. phone: digits with country code. Returns "ok" or "no_whatsapp".
+     */
+    Function("openWhatsAppChat") { pkg: String, fileUrl: String, phone: String, text: String ->
+      if (pkg !in listOf("com.whatsapp", "com.whatsapp.w4b") || !installed(pkg)) return@Function "no_whatsapp"
+      val digits = phone.filter { it.isDigit() }
+      val intent = if (fileUrl.isEmpty()) {
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + digits + "&text=" + Uri.encode(text)))
+      } else {
+        val uri = contentUri(fileUrl)
+        context.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        Intent(Intent.ACTION_SEND).apply {
+          type = "image/jpeg"
+          putExtra(Intent.EXTRA_STREAM, uri)
+          if (text.isNotEmpty()) putExtra(Intent.EXTRA_TEXT, text)
+          putExtra("jid", digits + "@s.whatsapp.net")
+          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+      }
+      intent.setPackage(pkg)
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(intent)
+      "ok"
+    }
+
     /**
      * Opens Android's installer for a downloaded APK. Returns "ok", or "needs_permission" after opening the
      * "Install unknown apps" setting for this app (the user turns it on once, then taps Update again).

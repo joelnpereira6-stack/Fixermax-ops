@@ -12,7 +12,7 @@ const LABEL: Record<string, string> = {
   follow_up_on: 'Call back on', source: 'Source', role: 'Role', username: 'Login', sections: 'Access', doc_date: 'Bill date',
   valid_until: 'Valid until', cash_in_hand_paise: 'Cash in hand', check_in_at: 'Check-in', check_out_at: 'Check-out', day: 'Day',
   first_service_on: 'First service', first_service_amount_paise: 'First service amount', last_outcome: 'Last call', outcome: 'Result',
-  work_notes: 'Work notes', parts_used: 'Parts used', reason: 'Reason', title: 'Alert', count: 'People', at: 'Time', cash: 'Cash in hand',
+  work_notes: 'Work notes', parts_used: 'Parts used', reason: 'Reason', message: 'Message', last_offer_title: 'Last offer', no_marketing: "Don't message", title: 'Title', count: 'People', at: 'Time', cash: 'Cash in hand',
 };
 const MONEY = new Set(['total_paise', 'paid_paise', 'discount_paise', 'rate_paise', 'amount_paise', 'cash_in_hand_paise', 'first_service_amount_paise', 'cash']);
 const TIME = new Set(['scheduled_at', 'check_in_at', 'check_out_at', 'at']);

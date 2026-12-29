@@ -19,6 +19,7 @@ import { useLive } from '@/features/admin/useLive';
 import { AddLeadSheet } from './AddLeadSheet';
 import { LeadCard } from './LeadCard';
 import { OutcomeSheet } from './OutcomeSheet';
+import { WhatsAppSheet } from '@/features/offers/WhatsAppSheet';
 
 type Tab = 'new' | 'today' | 'overdue' | 'upcoming' | 'confirmed' | 'closed';
 const TABS: { key: Tab; label: string; sub: string; color: string; bg: string }[] = [
@@ -41,6 +42,7 @@ export function LeadsBoard({ detailHref, header }: { detailHref: (id: string) =>
   const [q, setQ] = useState('');
   const [only, setOnly] = useState<LeadMark | null>(null);
   const [calling, setCalling] = useState<Lead | null>(null);
+  const [chat, setChat] = useState<Lead | null>(null);
   const [adding, setAdding] = useState(false);
   const leads = useQuery({ queryKey: ['leads', 'board'], queryFn: () => listLeads() });
   const names = useQuery({ queryKey: ['staff-names'], queryFn: staffNames, staleTime: 10 * 60_000 });
@@ -67,7 +69,10 @@ export function LeadsBoard({ detailHref, header }: { detailHref: (id: string) =>
           style={{ flex: 1, fontFamily: fonts.body, fontSize: 16, color: colors.black }} accessibilityLabel="Search leads" testID="lead-search" autoCorrect={false} />
         {q ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQ('')} hitSlop={8}><Icon name="x" size={18} /></Pressable> : null}
       </View>
-      <Button title="New lead" icon="plus" kind="secondary" size="md" onPress={() => setAdding(true)} testID="add-lead" />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="New lead" icon="plus" kind="secondary" size="md" onPress={() => setAdding(true)} testID="add-lead" style={{ flex: 1 }} />
+        <Button title="Send offer" icon="chat" kind="dark" size="md" onPress={() => router.push(`${detailHref('offer')}?tab=${tab}`)} testID="send-offer" style={{ flex: 1 }} />
+      </View>
 
       {!searching ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} accessibilityRole="tablist">
@@ -110,6 +115,7 @@ export function LeadsBoard({ detailHref, header }: { detailHref: (id: string) =>
           {list.map((l) => (
             <LeadCard key={l.id} lead={l} caller={l.last_called_by ? who(l.last_called_by) : undefined}
               onPress={() => router.push(detailHref(l.id))}
+              onWhatsApp={() => setChat(l)}
               onCall={l.status === 'converted' || l.status === 'closed' ? undefined : () => {
                 markCalled(l.id).then(() => qc.invalidateQueries({ queryKey: ['leads'] })).catch(() => undefined);
                 setCalling(l);
@@ -126,6 +132,7 @@ export function LeadsBoard({ detailHref, header }: { detailHref: (id: string) =>
           if (o.bill) router.push(`/bill/new?lead=${id}`);
         }} />
       ) : null}
+      {chat ? <WhatsAppSheet lead={chat} visible onClose={() => setChat(null)} /> : null}
       <AddLeadSheet visible={adding} onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); router.push(detailHref(id)); }} />
     </>
   );

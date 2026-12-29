@@ -38,6 +38,8 @@ export type Lead = {
   last_called_at: string | null; converted_job_id: string | null; created_at: string; customer_id: string | null;
   received_at: string; meta_lead_id: string | null; meta_form: string | null; meta_ad: string | null; meta_campaign: string | null;
   last_called_by: string | null; last_outcome: LeadOutcome | null; last_tags: string[];
+  /** Asked not to get offers. */
+  no_marketing?: boolean; last_offer_at?: string | null; last_offer_title?: string | null;
 };
 export type LeadCall = { id: string; lead_id: string; by_user: string; at: string; outcome: LeadOutcome; note: string | null; follow_up_on: string | null; tags?: string[] };
 export type ActivityRow = {
@@ -71,3 +73,5 @@ export type CustomerReport = {
   leads: { id: string; status: Lead['status']; follow_up_on: string | null; source: string | null; telecaller: string | null }[];
 };
 export type AppVersion = { version_code: number; version_name: string; apk_url: string; size_bytes: number | null; notes: string | null; created_at: string };
+export type Offer = { id: string; title: string; message: string; poster_path: string | null; created_by: string | null; created_at: string; updated_at: string };
+export type OfferSend = { offer_id: string; title: string; at: string; by_user: string | null };
